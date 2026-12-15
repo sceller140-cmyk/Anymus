@@ -1,0 +1,37 @@
+# Anymus — plan de travail (15/12/2026)
+
+Version complète et à jour : https://claude.ai/artifact/Qtf2N9QWBiZkcyT2eyv9Pi
+
+Anymus se construit en 7 étapes successives (socle, puis V1 à V6). Une étape ne commence que lorsque
+la précédente démarre sans erreur et a conservé les données après plusieurs redémarrages.
+Les prompts sont dans `docs/cahier-de-conception.md` (section 5).
+
+| Étape | Livre | Condition pour passer à la suite |
+| --- | --- | --- |
+| 0. Socle | Tauri + React + TypeScript en fenêtre Windows, Git | `npm run tauri dev` ouvre une fenêtre sans erreur |
+| V1. Cœur | Accueil, Tâches (Kanban), Agenda, Paramètres, SQLite | Données conservées après fermeture ; export/import OK |
+| V2. Objectifs et habitudes | Objectifs hiérarchiques, 6 habitudes, séries | Données V1 intactes après migration |
+| V3. Focus | Pomodoro, mode Focus, distractions | Pause + fermeture + réouverture = bonne durée |
+| V4. Budget | Transactions FCFA, limites, épargne | Totaux = calcul manuel sur 10 transactions |
+| V5. Statistiques | Statistiques, suggestions à base de règles | Chaque suggestion cite ses données |
+| V6. Finition | Widgets, sauvegardes, installateur | Installation sur le laptop, données retrouvées |
+
+## Avant de commencer
+Node.js LTS, Microsoft C++ Build Tools (« Développement desktop en C++ »), WebView2, Rust (rustup, MSVC), Git.
+Voir https://v2.tauri.app/start/prerequisites/
+
+## Boucle de chaque étape
+1. Commit Git avant de commencer.
+2. Export JSON des données (dès la V1).
+3. Donner le prompt à l'agent (lire CLAUDE.md d'abord).
+4. Tester la condition de passage.
+5. Commit si tout va bien.
+6. Utiliser l'app quelques jours, noter bugs et envies dans `docs/retours.md`.
+7. Commencer l'étape suivante par ces retours.
+
+## Ajouts retenus
+- `CLAUDE.md` à la racine (règles permanentes pour l'agent).
+- Sauvegarde automatique datée de la base dès la V1 (7 dernières gardées).
+- Montants FCFA en entiers (V4).
+- Dates des habitudes en date locale AAAA-MM-JJ (V2).
+- Raccourci clavier global de saisie rapide (V3), icône zone de notification et lancement au démarrage (V6).
