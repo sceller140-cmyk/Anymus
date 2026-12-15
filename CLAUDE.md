@@ -27,3 +27,4 @@ l'ordre des étapes dans `docs/plan-de-travail.md`.
 - Distinguer les tests réellement exécutés de ceux qui ne l'ont pas été.
 - Ne pas placer d'exports de données personnelles dans ce dossier (suivi par Git).
 - Fichiers de documentation dans `docs/`.
+- Commits et PR : aucune ligne « Co-Authored-By » ni mention de l'agent (dépôt public GitHub).
