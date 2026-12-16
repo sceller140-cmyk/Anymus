@@ -220,7 +220,7 @@ const en: Textes = {
     langue: "Language",
     prenom: "First name (for the welcome message)",
     accent: "Accent colour",
-    accents: { or: "Gold", violet: "Violet", cyan: "Cyan", bleu: "Blue", rouge: "Red", vert: "Green" },
+    accents: { or: "Gold", platine: "Platinum", jade: "Jade", indigo: "Indigo" },
     enregistre: "Saved",
     exemples: "Sample data",
     exemplesTexte: (t: number, e: number, o: boolean) =>

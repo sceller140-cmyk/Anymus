@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 2;
+pub const VERSION_SCHEMA: i32 = 3;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
@@ -107,6 +107,20 @@ const MIGRATIONS: &[&str] = &[
         date        TEXT    NOT NULL,
         PRIMARY KEY (habitude_id, date)
     );
+    "#,
+    // Version 3 (V2.5, étape 1) : six accents ramenés à quatre (or, platine, jade, indigo).
+    // Seule la valeur de la préférence change ; aucune autre donnée n'est touchée.
+    r#"
+    UPDATE parametres SET valeur = CASE valeur
+        WHEN 'rouge'  THEN 'or'
+        WHEN 'violet' THEN 'indigo'
+        WHEN 'bleu'   THEN 'indigo'
+        WHEN 'cyan'   THEN 'indigo'
+        WHEN 'vert'   THEN 'jade'
+        ELSE valeur END
+    WHERE cle = 'accent';
+    UPDATE parametres SET valeur = 'or'
+    WHERE cle = 'accent' AND valeur NOT IN ('or','platine','jade','indigo');
     "#,
 ];
 
@@ -447,7 +461,7 @@ mod tests {
         let v: i32 = copie.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(v, 1);
         let v: i32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
-        assert_eq!(v, 2);
+        assert_eq!(v, VERSION_SCHEMA);
 
         let lire = |sql: &str| -> Vec<String> {
             let mut st = conn.prepare(sql).unwrap();
@@ -456,8 +470,9 @@ mod tests {
         assert_eq!(avant.0, lire("SELECT id || titre || description || priorite || IFNULL(echeance,'') || categorie || statut || position || cree_le || modifie_le || IFNULL(termine_le,'') || demo FROM taches ORDER BY id"));
         assert_eq!(avant.1, lire("SELECT id || titre || date || IFNULL(heure_debut,'') || IFNULL(heure_fin,'') || demo FROM evenements ORDER BY id"));
         assert_eq!(avant.2, lire("SELECT date || rang || texte || faite FROM priorites_jour"));
-        // Paramètres : identiques, plus le repère des habitudes de départ.
-        let mut attendus = avant.3.clone();
+        // Paramètres : identiques, plus le repère des habitudes de départ ;
+        // l'accent « violet » (V1) devient « indigo » (V2.5).
+        let mut attendus: Vec<String> = avant.3.iter().map(|p| p.replace("accent=violet", "accent=indigo")).collect();
         attendus.push("habitudes_initiales_creees=1".into());
         attendus.sort();
         assert_eq!(attendus, lire("SELECT cle || '=' || valeur FROM parametres ORDER BY cle"));

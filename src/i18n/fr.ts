@@ -222,7 +222,7 @@ const fr = {
     langue: "Langue",
     prenom: "Prénom (pour le message d'accueil)",
     accent: "Couleur d'accent",
-    accents: { or: "Or", violet: "Violet", cyan: "Cyan", bleu: "Bleu", rouge: "Rouge", vert: "Vert" },
+    accents: { or: "Or", platine: "Platine", jade: "Jade", indigo: "Indigo" },
     enregistre: "Enregistré",
     exemples: "Données d'exemple",
     exemplesTexte: (t: number, e: number, o: boolean) =>

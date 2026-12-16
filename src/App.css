@@ -1,23 +1,9 @@
-/* Anymus — thème sombre, sobre et premium. L'accent (--accent) est réglé dans les Paramètres. */
+/* Anymus — thème noir et or champagne (V2.5). Les couleurs, durées et rayons viennent de
+   src/styles/variables.css ; l'accent est réglé dans les Paramètres. */
 :root {
-  --fond: #0d0e11;
-  --surface: #15171c;
-  --surface-2: #1c1f25;
-  --surface-3: #252931;
-  --bordure: #2a2e36;
-  --texte: #e8e6e1;
-  --texte-doux: #8d8f96;
-  --accent: #c9a24a;
-  --accent-doux: color-mix(in srgb, var(--accent) 16%, transparent);
-  --danger: #d9605a;
-  --succes: #5aae7a;
-  --attention: #d9a35a;
-  --rayon: 12px;
-  --ombre: 0 12px 40px rgba(0, 0, 0, 0.45);
-
-  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  font-size: 15px;
-  line-height: 1.45;
+  font-family: var(--police-ui);
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--texte);
   background-color: var(--fond);
   color-scheme: dark;
@@ -40,17 +26,25 @@ p {
 }
 
 h1 {
-  font-size: 1.75rem;
+  font-family: var(--police-titre);
+  font-size: 2.35rem;
   font-weight: 400;
-  letter-spacing: 0.01em;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
+}
+
+h1 em,
+.mot-or {
+  font-style: italic;
+  color: var(--accent);
 }
 
 h2 {
-  font-size: 0.8rem;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--texte-doux);
+  color: var(--texte-pale);
 }
 
 button,
@@ -66,10 +60,10 @@ select,
 textarea {
   background: var(--surface-2);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
   padding: 0.5rem 0.7rem;
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--d-survol);
 }
 
 input:focus,
@@ -125,11 +119,24 @@ textarea {
 }
 
 .marque {
-  font-size: 1.35rem;
-  font-weight: 300;
-  letter-spacing: 0.18em;
-  color: var(--accent);
-  padding: 0 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0 0.75rem 1.75rem;
+  color: var(--texte);
+}
+
+.marque-anneau {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+
+.marque-nom {
+  font-family: var(--police-titre);
+  font-size: 1.6rem;
+  line-height: 1;
+  letter-spacing: 0.01em;
 }
 
 .nav-liste {
@@ -149,12 +156,12 @@ textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
   background: transparent;
   color: var(--texte-doux);
   cursor: pointer;
   text-align: left;
-  transition: background 0.15s, color 0.15s;
+  transition: background var(--d-survol), color var(--d-survol);
 }
 
 .nav-lien:hover {
@@ -182,7 +189,7 @@ textarea {
 
 .contenu {
   overflow-y: auto;
-  animation: apparition 0.2s ease-out;
+  animation: apparition var(--d-clic) var(--courbe-douce);
 }
 
 @keyframes apparition {
@@ -193,7 +200,7 @@ textarea {
 }
 
 .page {
-  padding: 2rem 2.5rem 3rem;
+  padding: 32px var(--marge-page) 48px;
   max-width: 1400px;
   margin: 0 auto;
 }
@@ -213,10 +220,10 @@ textarea {
   gap: 0.4rem;
   padding: 0.5rem 0.95rem;
   border: 1px solid var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--rayon-bouton);
   background: var(--surface-2);
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s;
+  transition: background var(--d-survol), border-color var(--d-survol);
   white-space: nowrap;
 }
 
@@ -230,25 +237,26 @@ textarea {
 }
 
 .bouton-principal {
-  background: var(--accent);
+  background: var(--degrade-accent);
   border-color: var(--accent);
-  color: #111;
+  color: var(--sur-accent);
   font-weight: 600;
 }
 
 .bouton-principal:hover {
-  background: color-mix(in srgb, var(--accent) 85%, white);
+  filter: brightness(1.07);
 }
 
+/* Pas d'aplat rouge : bouton cerné, texte rouge doux. */
 .bouton-danger {
-  background: var(--danger);
+  background: transparent;
   border-color: var(--danger);
-  color: #111;
+  color: var(--danger);
   font-weight: 600;
 }
 
 .bouton-danger:hover {
-  background: color-mix(in srgb, var(--danger) 85%, white);
+  filter: brightness(1.07);
 }
 
 .bouton-danger-discret {
@@ -275,12 +283,12 @@ textarea {
   width: 30px;
   height: 30px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--rayon-petit);
   background: transparent;
   color: var(--texte-doux);
   cursor: pointer;
   font-size: 1.3rem;
-  transition: background 0.15s, color 0.15s;
+  transition: background var(--d-survol), color var(--d-survol);
 }
 
 .bouton-icone:hover {
@@ -300,7 +308,7 @@ textarea {
   display: inline-flex;
   background: var(--surface-2);
   border: 1px solid var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
   padding: 3px;
 }
 
@@ -308,7 +316,7 @@ textarea {
   border: 0;
   background: transparent;
   padding: 0.35rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--rayon-petit);
   cursor: pointer;
   color: var(--texte-doux);
 }
@@ -368,7 +376,7 @@ textarea {
   color: var(--texte-doux);
 }
 .pastille-normale {
-  color: #8fb3d9;
+  color: var(--info);
 }
 .pastille-elevee {
   color: var(--attention);
@@ -391,8 +399,10 @@ textarea {
 }
 
 .grand-chiffre {
-  font-size: 2rem;
-  font-weight: 300;
+  font-family: var(--police-titre);
+  font-size: 2.6rem;
+  font-weight: 400;
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
 
@@ -449,13 +459,14 @@ textarea {
 .modale-fond {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.6);
+  background: var(--voile);
+  backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 2rem;
   z-index: 50;
-  animation: fondu 0.15s ease-out;
+  animation: fondu var(--d-survol) var(--courbe-douce);
 }
 
 @keyframes fondu {
@@ -466,11 +477,11 @@ textarea {
 
 .modale {
   width: 100%;
-  background: var(--surface);
+  background: var(--surface-calque);
   border: 1px solid var(--bordure);
-  border-radius: 14px;
+  border-radius: var(--rayon);
   box-shadow: var(--ombre);
-  animation: apparition 0.18s ease-out;
+  animation: apparition var(--d-clic) var(--courbe-douce);
 }
 
 .modale-entete {
@@ -520,13 +531,13 @@ textarea {
 }
 
 .notification {
-  background: var(--surface-3);
+  background: var(--surface-calque);
   border: 1px solid var(--bordure);
   border-left: 3px solid var(--succes);
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
   padding: 0.7rem 1rem;
   box-shadow: var(--ombre);
-  animation: apparition 0.2s ease-out;
+  animation: apparition var(--d-clic) var(--courbe-douce);
   word-break: break-word;
 }
 
@@ -543,19 +554,26 @@ textarea {
   margin-bottom: 1.75rem;
 }
 
+.date-du-jour {
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .date-du-jour::first-letter {
   text-transform: uppercase;
 }
 
 .accueil-entete h1 {
-  font-size: 2.1rem;
-  font-weight: 300;
+  font-size: 2.75rem;
+  font-weight: 400;
   margin-top: 0.2rem;
 }
 
 .horloge {
-  font-size: 2.4rem;
-  font-weight: 200;
+  font-family: var(--police-titre);
+  font-size: 2.75rem;
+  font-weight: 400;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
@@ -635,9 +653,9 @@ textarea {
 
 .barre-progression > div {
   height: 100%;
-  background: var(--accent);
+  background: var(--degrade-accent);
   border-radius: 999px;
-  transition: width 0.4s ease;
+  transition: width var(--d-vue) var(--courbe-douce);
 }
 
 blockquote {
@@ -748,12 +766,12 @@ blockquote {
   border-radius: var(--rayon);
   padding: 0.9rem;
   min-height: 300px;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color var(--d-survol), background var(--d-survol);
 }
 
 .colonne.survol {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  background: var(--surface-2);
 }
 
 .colonne-entete {
@@ -792,17 +810,17 @@ blockquote {
   text-align: center;
   padding: 2rem 0;
   border: 1px dashed var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
 }
 
 .carte-tache {
   background: var(--surface-2);
   border: 1px solid var(--bordure);
   border-left: 3px solid var(--bordure);
-  border-radius: 8px;
+  border-radius: var(--rayon-petit);
   padding: 0.7rem 0.8rem 0.4rem;
   cursor: grab;
-  transition: border-color 0.15s, transform 0.15s;
+  transition: border-color var(--d-survol), transform var(--d-survol);
 }
 
 .carte-tache:hover {
@@ -816,7 +834,7 @@ blockquote {
   border-left-color: var(--danger);
 }
 .carte-tache.priorite-normale {
-  border-left-color: #8fb3d9;
+  border-left-color: var(--info);
 }
 
 .carte-tache.terminee .carte-titre {
@@ -859,7 +877,7 @@ blockquote {
   align-items: center;
   margin-top: 0.3rem;
   opacity: 0.55;
-  transition: opacity 0.15s;
+  transition: opacity var(--d-survol);
 }
 
 .carte-tache:hover .carte-actions,
@@ -926,7 +944,7 @@ blockquote {
   flex-direction: column;
   gap: 2px;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--d-survol);
   min-width: 0;
 }
 
@@ -953,8 +971,8 @@ blockquote {
 }
 
 .case-jour.aujourdhui .numero-jour {
-  background: var(--accent);
-  color: #111;
+  background: var(--degrade-accent);
+  color: var(--sur-accent);
   font-weight: 600;
 }
 
@@ -965,7 +983,7 @@ blockquote {
 .pastille-evenement {
   border: 0;
   background: var(--accent-doux);
-  border-radius: 4px;
+  border-radius: var(--rayon-petit);
   padding: 1px 5px;
   font-size: 0.75rem;
   text-align: left;
@@ -1065,7 +1083,7 @@ blockquote {
   border: 2px solid transparent;
   cursor: pointer;
   box-shadow: inset 0 0 0 2px var(--surface);
-  transition: transform 0.15s;
+  transition: transform var(--d-survol);
 }
 
 .pastille-couleur:hover {
@@ -1174,9 +1192,20 @@ blockquote {
 }
 
 .case-ronde.cochee {
-  background: var(--accent);
+  background: var(--degrade-accent);
   border-color: var(--accent);
-  color: #111;
+  color: var(--sur-accent);
+  animation: rebond-coche var(--d-clic) var(--courbe-rebond);
+}
+
+/* Réussite : la case se remplit avec un petit rebond. */
+@keyframes rebond-coche {
+  from {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 .liste-simple li.terminee .ligne-titre {
@@ -1199,7 +1228,7 @@ blockquote {
 
 .groupe-progression {
   border: 1px solid var(--bordure);
-  border-radius: 10px;
+  border-radius: var(--rayon-petit);
   padding: 0.7rem 0.9rem 0.8rem;
   margin: 0;
   display: flex;
@@ -1282,7 +1311,7 @@ blockquote {
 
 .chevron {
   display: inline-flex;
-  transition: transform 0.15s;
+  transition: transform var(--d-survol);
 }
 
 .chevron.ouvert {
@@ -1453,15 +1482,15 @@ blockquote {
   justify-self: center;
   width: 34px;
   height: 34px;
-  border-radius: 9px;
+  border-radius: var(--rayon-petit);
   border: 1px solid var(--bordure);
   background: var(--surface-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #111;
-  transition: background 0.15s, border-color 0.15s;
+  color: var(--sur-accent);
+  transition: background var(--d-survol), border-color var(--d-survol);
 }
 
 .case-habitude:hover:not(:disabled) {
@@ -1473,8 +1502,9 @@ blockquote {
 }
 
 .case-habitude.faite {
-  background: var(--accent);
+  background: var(--degrade-accent);
   border-color: var(--accent);
+  animation: rebond-coche var(--d-clic) var(--courbe-rebond);
 }
 
 .case-habitude:disabled {
@@ -1521,7 +1551,7 @@ blockquote {
   width: 15px;
   height: 15px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--rayon-petit);
   border: 1px solid var(--bordure);
   background: var(--surface-3);
   cursor: pointer;
@@ -1532,7 +1562,7 @@ blockquote {
 }
 
 .point-regularite.fait {
-  background: var(--accent);
+  background: var(--degrade-accent);
   border-color: var(--accent);
   opacity: 1;
 }
@@ -1590,4 +1620,19 @@ blockquote {
   .ligne-habitude {
     grid-template-columns: minmax(150px, 1fr) repeat(7, 38px) 90px 64px 64px 64px;
   }
+}
+
+/* ---------- V2.5 : chiffres tabulaires pour les heures, dates et compteurs ---------- */
+
+.date-evenement,
+.compteur,
+.numero-jour,
+.pourcent,
+.horloge,
+.chiffres {
+  font-variant-numeric: tabular-nums;
+}
+
+select option {
+  background: var(--surface-calque);
 }

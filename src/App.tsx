@@ -1,5 +1,6 @@
 // Structure de l'application : barre latérale fixe + page choisie.
 import { useState } from "react";
+import "./styles/variables.css";
 import "./App.css";
 import { FournisseurApp, useApp } from "./contexte";
 import { BarreLaterale, PAGES_A_VENIR, type Page } from "./composants/BarreLaterale";

@@ -6,7 +6,7 @@ export type Statut = "a_faire" | "en_cours" | "termine";
 
 export const PRIORITES: Priorite[] = ["basse", "normale", "elevee", "urgente"];
 export const STATUTS: Statut[] = ["a_faire", "en_cours", "termine"];
-export const ACCENTS = ["or", "violet", "cyan", "bleu", "rouge", "vert"] as const;
+export const ACCENTS = ["or", "platine", "jade", "indigo"] as const;
 export type Accent = (typeof ACCENTS)[number];
 export type Langue = "fr" | "en";
 

@@ -145,7 +145,16 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
       <header className="accueil-entete">
         <div>
           <p className="texte-doux date-du-jour">{formaterDateLongue(jour, t.locale)}</p>
-          <h1>{salutation}</h1>
+          <h1>
+            {prenom && salutation.endsWith(prenom) ? (
+              <>
+                {salutation.slice(0, -prenom.length)}
+                <em>{prenom}</em>
+              </>
+            ) : (
+              salutation
+            )}
+          </h1>
         </div>
         <p className="horloge">{heure}</p>
       </header>

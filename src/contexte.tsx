@@ -7,14 +7,21 @@ import en from "./i18n/en";
 
 const TEXTES: Record<Langue, Textes> = { fr, en };
 
-export const COULEURS_ACCENT: Record<Accent, string> = {
-  or: "#c9a24a",
-  violet: "#9b7be0",
-  cyan: "#3fb8c4",
-  bleu: "#5b8def",
-  rouge: "#d9605a",
-  vert: "#5aae7a",
+/** Les quatre accents (V2.5) : valeur normale, claire et foncée. */
+export const COULEURS_ACCENT: Record<Accent, { normal: string; clair: string; fonce: string }> = {
+  or: { normal: "#d6b46e", clair: "#ecd59f", fonce: "#b8913f" },
+  platine: { normal: "#c9cdd3", clair: "#e6e8ec", fonce: "#9ea3ab" },
+  jade: { normal: "#7fc4a6", clair: "#b2e0cb", fonce: "#5a9c80" },
+  indigo: { normal: "#8f98e8", clair: "#bfc5f5", fonce: "#6b74c8" },
 };
+
+/** Anciens accents (V1/V2) convertis, au cas où une valeur aurait échappé à la migration. */
+const ANCIENS_ACCENTS: Record<string, Accent> = { rouge: "or", violet: "indigo", bleu: "indigo", cyan: "indigo", vert: "jade" };
+
+export function accentValide(valeur: string | undefined): Accent {
+  if (valeur && valeur in COULEURS_ACCENT) return valeur as Accent;
+  return (valeur && ANCIENS_ACCENTS[valeur]) || "or";
+}
 
 interface Notification {
   id: number;
@@ -77,8 +84,11 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
 
   // Applique la couleur d'accent et la langue du document.
   useEffect(() => {
-    const accent = (parametres.accent as Accent) in COULEURS_ACCENT ? (parametres.accent as Accent) : "or";
-    document.documentElement.style.setProperty("--accent", COULEURS_ACCENT[accent]);
+    const c = COULEURS_ACCENT[accentValide(parametres.accent)];
+    const style = document.documentElement.style;
+    style.setProperty("--accent", c.normal);
+    style.setProperty("--accent-clair", c.clair);
+    style.setProperty("--accent-fonce", c.fonce);
     document.documentElement.lang = langue;
   }, [parametres.accent, langue]);
 

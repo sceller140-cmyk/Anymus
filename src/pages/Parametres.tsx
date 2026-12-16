@@ -1,7 +1,7 @@
 // Paramètres : langue, prénom, couleur d'accent, données d'exemple, export / import JSON, sauvegardes.
 import { useCallback, useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { COULEURS_ACCENT, useApp } from "../contexte";
+import { COULEURS_ACCENT, accentValide, useApp } from "../contexte";
 import { ACCENTS, api, type InfosApp, type ResumeDemo, type ResumeImport } from "../lib/api";
 import { formaterInstant, horodatageFichier } from "../lib/dates";
 import { Confirmation } from "../composants/Modale";
@@ -30,7 +30,7 @@ export function Parametres() {
 
   useEffect(() => setPrenom(parametres.prenom ?? ""), [parametres.prenom]);
 
-  const accentActuel = parametres.accent ?? "or";
+  const accentActuel = accentValide(parametres.accent);
 
   async function effacerDemo() {
     setConfirmerDemo(false);
@@ -129,7 +129,7 @@ export function Parametres() {
               <button
                 key={a}
                 className={`pastille-couleur${accentActuel === a ? " actif" : ""}`}
-                style={{ background: COULEURS_ACCENT[a] }}
+                style={{ background: `linear-gradient(135deg, ${COULEURS_ACCENT[a].clair}, ${COULEURS_ACCENT[a].fonce})` }}
                 title={p.accents[a]}
                 aria-label={p.accents[a]}
                 aria-pressed={accentActuel === a}

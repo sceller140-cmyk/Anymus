@@ -314,7 +314,7 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
         if PARAMETRES_PUBLICS.contains(&cle.as_str()) || PARAMETRES_INTERNES.contains(&cle.as_str()) {
             tx.execute(
                 "INSERT INTO parametres (cle, valeur) VALUES (?1, ?2)",
-                params![cle, valeur],
+                params![cle, crate::modele::normaliser_parametre(cle, valeur)],
             )
             .map_err(e)?;
         }
@@ -423,6 +423,8 @@ mod tests {
         let mut json = serde_json::to_value(exporter(&conn).unwrap()).unwrap();
         // Simule un fichier produit par la V1 : schéma 1, sans les nouvelles données.
         json["schema"] = 1.into();
+        // Un accent de la V1 qui n'existe plus depuis la V2.5.
+        json["donnees"]["parametres"]["accent"] = "vert".into();
         let donnees = json["donnees"].as_object_mut().unwrap();
         for cle in ["objectifs", "etapes_objectif", "habitudes", "validations_habitude"] {
             donnees.remove(cle);
@@ -437,6 +439,7 @@ mod tests {
         importer(&mut conn, &s).unwrap();
         assert_eq!(lister_taches(&conn).unwrap().len(), 6);
         assert_eq!(toutes_les_habitudes(&conn).unwrap().len(), 6, "habitudes de départ recréées");
+        assert_eq!(crate::db::lire_parametre(&conn, "accent").as_deref(), Some("jade"));
     }
 
     #[test]

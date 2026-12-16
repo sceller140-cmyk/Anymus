@@ -1,0 +1,63 @@
+# Anymus — refonte premium V2.5 (16/12/2026)
+
+La V2.5 se place entre la V2 (objectifs et habitudes) et la suite. Elle rend Anymus plus calme,
+plus beau et plus rapide à utiliser, sans perdre aucune donnée. Sources : la revue « premium »,
+le prototype et le document des 11 prompts (Claude Docs).
+
+## Direction artistique
+
+**Règle des fonds.** Pas de néons brillants dans les fonds. Les fonds restent noirs ou en surfaces
+translucides très discrètes : pas de lueur colorée, pas de halo, pas de dégradé lumineux derrière les
+contenus. L'or sert aux éléments (texte, traits, anneaux, cases), jamais à éclairer un fond.
+
+Toutes les valeurs sont dans `src/styles/variables.css` (chargé avant `src/App.css`).
+
+| Élément | Valeur |
+| --- | --- |
+| Fond | `#0A0A0C` |
+| Surfaces | blanc à 3,5 %, 6 %, 9 % (jamais de gris opaque) ; calques opaques `#18181A` |
+| Traits | blanc à 7 %, 1 px seulement |
+| Texte | `#EEEAE2`, doux `#9B978F`, pâle `#5F5C57` |
+| Or | `#D6B46E`, clair `#ECD59F`, foncé `#B8913F` ; un élément plein (bouton principal, case cochée) prend un dégradé diagonal clair → foncé |
+| Urgent | `#D98A7E`, en petit point ou en texte, jamais en aplat |
+| Rayons | 10 / 16 / 22 px |
+| Espacements | grille de 4 et 8 px ; marges de page 40 px ; 28 à 32 px entre blocs |
+| Durées | 120 ms (survol), 220 ms (clic), 380 à 500 ms (changement de vue) |
+| Courbes | `cubic-bezier(.22,1,.36,1)` ; rebond `cubic-bezier(.34,1.56,.64,1)` réservé aux réussites |
+| Mouvement réduit | si Windows demande moins d'animations, elles sont coupées |
+
+**Accents.** Quatre au lieu de six : Or, Platine, Jade, Indigo (chacun en normal, clair, foncé).
+Les anciens réglages sont convertis automatiquement (migration 3 de la base, et à l'import d'un
+ancien export) : rouge → or, violet / bleu / cyan → indigo, vert → jade.
+
+**Typographie.** Interface en Segoe UI Variable (12,5 à 15 px), chiffres tabulaires pour les heures,
+dates et compteurs. Titres et grands chiffres en Instrument Serif (droit et italique), fournie avec
+l'application dans `src/assets/polices/` sous licence OFL (`OFL.txt`) : aucune police chargée depuis
+Internet. L'italique or met en valeur le prénom ou un mot clé. Petits libellés en capitales,
+espacement 0,08 em, 10,5 px, texte pâle.
+
+**Logo « Orbite ».** Un anneau or presque fermé, avec un point au bout. Source :
+`src-tauri/icons/source/anymus-icone.svg` ; les icônes Windows sont générées par `npx tauri icon`
+(fichiers `src-tauri/icons/*.png`, `icon.ico`, `icon.icns`). Dans la barre latérale, l'anneau seul
+(`src/composants/LogoOrbite.tsx`) suivi de « Anymus » en Instrument Serif. Le logo reste or quel que
+soit l'accent choisi.
+
+## Les 11 étapes
+
+| N° | Étape | État |
+| --- | --- | --- |
+| 1 | Design et logo | fait |
+| 2 | Retirer Budget, les pages « bientôt », la citation et les doublons (données gardées) | à faire |
+| 3 | Rail à quatre vues et transitions de zoom | à faire |
+| 4 | Magasin de données partagé et Annuler | à faire |
+| 5 | Vue Jour | à faire |
+| 6 | Capture rapide Ctrl K | à faire |
+| 7 | Caps et jalons | à faire |
+| 8 | Vues Semaine et Cap | à faire |
+| 9 | Focus en calque (ex-V3) | à faire |
+| 10 | Bilan et revue de la semaine (remplace la V5) | à faire |
+| 11 | Finitions Windows et premier lancement | à faire |
+
+Chaque étape : un commit, `npm run build` et `cargo test` passent, les données V1/V2 et
+l'export/import restent valides. Toute modification de la base passe par le prochain numéro libre de
+migration, avec sauvegarde datée avant.

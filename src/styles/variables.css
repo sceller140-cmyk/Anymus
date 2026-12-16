@@ -1,0 +1,90 @@
+/* Anymus — variables de design (V2.5). Toutes les couleurs de l'interface viennent d'ici.
+   Règle : pas de néons ni de lueurs dans les fonds. L'or sert aux éléments (texte, traits,
+   anneaux, cases), jamais à éclairer un fond. Direction complète : docs/refonte-v2-5.md. */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/polices/InstrumentSerif-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/polices/InstrumentSerif-Italic.ttf") format("truetype");
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  /* Fond et surfaces (jamais de gris opaque : du blanc très transparent sur le noir) */
+  --fond: #0a0a0c;
+  --surface: rgba(255, 255, 255, 0.035);
+  --surface-2: rgba(255, 255, 255, 0.06);
+  --surface-3: rgba(255, 255, 255, 0.09);
+  /* Calques posés sur le contenu (fenêtres, notifications, listes déroulantes) :
+     même teinte qu'une surface à 6 %, mais opaque pour rester lisible. */
+  --surface-calque: #18181a;
+  --voile: rgba(5, 5, 7, 0.72);
+
+  /* Traits : une seule épaisseur de 1 px */
+  --bordure: rgba(255, 255, 255, 0.07);
+
+  /* Texte */
+  --texte: #eeeae2;
+  --texte-doux: #9b978f;
+  --texte-pale: #5f5c57;
+  --sur-accent: #141210; /* texte posé sur un élément plein en or */
+
+  /* Or de la marque (logo Orbite) : ne change pas avec l'accent choisi */
+  --or: #d6b46e;
+  --or-clair: #ecd59f;
+  --or-fonce: #b8913f;
+
+  /* Accent (or par défaut ; remplacé selon le réglage, voir src/contexte.tsx) */
+  --accent: var(--or);
+  --accent-clair: var(--or-clair);
+  --accent-fonce: var(--or-fonce);
+  --accent-doux: color-mix(in srgb, var(--accent) 12%, transparent);
+  --degrade-accent: linear-gradient(135deg, var(--accent-clair), var(--accent-fonce));
+
+  /* États */
+  --urgent: #d98a7e; /* rouge doux : petit point ou texte, jamais en aplat */
+  --danger: #d98a7e;
+  --succes: #8fbf9f;
+  --attention: #d9b07e;
+  --info: #a3acc2;
+
+  /* Formes */
+  --rayon-petit: 10px;
+  --rayon-bouton: 16px;
+  --rayon: 22px;
+  --ombre: 0 18px 48px rgba(0, 0, 0, 0.55);
+
+  /* Espacements (grille de 4 et 8 px) */
+  --marge-page: 40px;
+  --ecart-blocs: 28px;
+
+  /* Mouvement */
+  --d-survol: 120ms;
+  --d-clic: 220ms;
+  --d-vue: 420ms;
+  --courbe-douce: cubic-bezier(0.22, 1, 0.36, 1);
+  --courbe-rebond: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* Typographie */
+  --police-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --police-titre: "Instrument Serif", Georgia, "Times New Roman", serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}

@@ -531,12 +531,34 @@ pub fn lire_parametres(conn: &Connection) -> Result<BTreeMap<String, String>, St
     Ok(map)
 }
 
-pub const ACCENTS: [&str; 6] = ["or", "violet", "cyan", "bleu", "rouge", "vert"];
+/// Les quatre accents de la V2.5 (liste de référence, vérifiée par les tests).
+#[allow(dead_code)]
+pub const ACCENTS: [&str; 4] = ["or", "platine", "jade", "indigo"];
+
+/// Accent actuel correspondant à une valeur enregistrée, y compris les six
+/// anciens accents (V1/V2) : rouge → or ; violet, bleu, cyan → indigo ; vert → jade.
+pub fn convertir_accent(valeur: &str) -> Option<&'static str> {
+    match valeur {
+        "or" | "rouge" => Some("or"),
+        "platine" => Some("platine"),
+        "jade" | "vert" => Some("jade"),
+        "indigo" | "violet" | "bleu" | "cyan" => Some("indigo"),
+        _ => None,
+    }
+}
+
+/// Valeur à enregistrer pour un paramètre (seul l'accent est converti).
+pub fn normaliser_parametre<'a>(cle: &str, valeur: &'a str) -> &'a str {
+    match cle {
+        "accent" => convertir_accent(valeur).unwrap_or(valeur),
+        _ => valeur,
+    }
+}
 pub const LANGUES: [&str; 2] = ["fr", "en"];
 
 pub fn valider_parametre(cle: &str, valeur: &str) -> Result<(), String> {
     match cle {
-        "accent" if !ACCENTS.contains(&valeur) => Err("valeur_invalide".into()),
+        "accent" if convertir_accent(valeur).is_none() => Err("valeur_invalide".into()),
         "langue" if !LANGUES.contains(&valeur) => Err("valeur_invalide".into()),
         "prenom" if valeur.chars().count() > 60 => Err("titre_trop_long".into()),
         "objectif_long_terme" if valeur.chars().count() > 500 => Err("texte_trop_long".into()),
@@ -546,7 +568,7 @@ pub fn valider_parametre(cle: &str, valeur: &str) -> Result<(), String> {
 }
 
 pub fn definir_parametre(conn: &Connection, cle: &str, valeur: &str) -> Result<(), String> {
-    let valeur = valeur.trim();
+    let valeur = normaliser_parametre(cle, valeur.trim());
     valider_parametre(cle, valeur)?;
     ecrire_parametre(conn, cle, valeur)?;
     if cle == "objectif_long_terme" {
@@ -678,7 +700,13 @@ mod tests {
         assert_eq!(l[1].texte, "Sport");
         assert!(l[1].faite && l[0].texte.is_empty());
         assert!(definir_parametre(&conn, "accent", "rose").is_err());
+        for a in ACCENTS {
+            assert_eq!(convertir_accent(a), Some(a));
+        }
+        definir_parametre(&conn, "accent", "jade").unwrap();
+        // Un ancien accent est accepté et converti.
         definir_parametre(&conn, "accent", "cyan").unwrap();
+        assert_eq!(lire_parametre(&conn, "accent").as_deref(), Some("indigo"));
         definir_parametre(&conn, "objectif_long_terme", "Mon but").unwrap();
         assert!(!compter_demo(&conn).unwrap().objectif);
     }

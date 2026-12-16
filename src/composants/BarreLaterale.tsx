@@ -1,6 +1,7 @@
 // Navigation latérale fixe.
 import { useApp } from "../contexte";
 import { Icone } from "./Icone";
+import { LogoOrbite } from "./LogoOrbite";
 
 export type Page =
   | "accueil"
@@ -49,7 +50,10 @@ export function BarreLaterale({ page, onChoisir }: { page: Page; onChoisir: (p: 
 
   return (
     <nav className="barre-laterale">
-      <div className="marque">Anymus</div>
+      <div className="marque">
+        <LogoOrbite className="marque-anneau" />
+        <span className="marque-nom">Anymus</span>
+      </div>
       <div className="nav-liste">{PAGES_PRINCIPALES.map(lien)}</div>
       <div className="nav-bas">{lien("parametres")}</div>
     </nav>
