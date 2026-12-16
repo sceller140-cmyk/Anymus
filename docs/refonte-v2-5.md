@@ -47,7 +47,7 @@ soit l'accent choisi.
 | N° | Étape | État |
 | --- | --- | --- |
 | 1 | Design et logo | fait |
-| 2 | Retirer Budget, les pages « bientôt », la citation et les doublons (données gardées) | à faire |
+| 2 | Alléger l'accueil et les Réglages : citation, carte objectif à long terme (valeur gardée), carte résumé, choix de langue retirés. Focus, Budget et Statistiques restent dans la barre latérale (choix de Clive, 16/12) | fait |
 | 3 | Rail à quatre vues et transitions de zoom | à faire |
 | 4 | Magasin de données partagé et Annuler | à faire |
 | 5 | Vue Jour | à faire |

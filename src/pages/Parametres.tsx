@@ -1,4 +1,4 @@
-// Paramètres : langue, prénom, couleur d'accent, données d'exemple, export / import JSON, sauvegardes.
+// Paramètres : prénom, couleur d'accent, données d'exemple, export / import JSON, sauvegardes.
 import { useCallback, useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { COULEURS_ACCENT, accentValide, useApp } from "../contexte";
@@ -7,7 +7,7 @@ import { formaterInstant, horodatageFichier } from "../lib/dates";
 import { Confirmation } from "../composants/Modale";
 
 export function Parametres() {
-  const { t, langue, parametres, definirParametre, rechargerParametres, messageErreur, notifier } = useApp();
+  const { t, parametres, definirParametre, rechargerParametres, messageErreur, notifier } = useApp();
   const [infos, setInfos] = useState<InfosApp | null>(null);
   const [demo, setDemo] = useState<ResumeDemo | null>(null);
   const [prenom, setPrenom] = useState(parametres.prenom ?? "");
@@ -96,16 +96,6 @@ export function Parametres() {
 
       <section className="carte">
         <h2>{p.apparence}</h2>
-        <div className="reglage">
-          <span className="reglage-libelle">{p.langue}</span>
-          <div className="segments">
-            {(["fr", "en"] as const).map((l) => (
-              <button key={l} className={langue === l ? "actif" : ""} onClick={() => definirParametre("langue", l)}>
-                {l === "fr" ? "Français" : "English"}
-              </button>
-            ))}
-          </div>
-        </div>
         <div className="reglage">
           <label className="reglage-libelle" htmlFor="prenom">
             {p.prenom}

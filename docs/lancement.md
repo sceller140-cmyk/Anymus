@@ -32,7 +32,7 @@ L'installateur se trouve ensuite dans `src-tauri/target/release/bundle/`.
 | `src-tauri/icons/` | Icônes (provisoires, celles de Tauri) |
 | `src/pages/` | Écrans : Accueil, Tâches, Agenda, Objectifs, Habitudes, Paramètres, modules à venir |
 | `src/composants/` | Éléments réutilisables (barre latérale, modales, formulaires de tâche, d'événement, d'objectif et d'habitude, icônes) |
-| `src/i18n/` | Textes de l'interface : `fr.ts` (français) et `en.ts` (anglais) |
+| `src/i18n/` | Textes de l'interface : `fr.ts` (français seulement depuis la V2.5) |
 | `src/lib/` | Appels à la base (`api.ts`) et calculs de dates (`dates.ts`) |
 | `src-tauri/src/db.rs` | Base SQLite : migrations, sauvegarde au démarrage, données d'exemple |
 | `src-tauri/src/modele.rs` | Tâches, événements, priorités du jour, paramètres (avec validation) |

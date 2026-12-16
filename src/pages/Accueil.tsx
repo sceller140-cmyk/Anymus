@@ -4,13 +4,10 @@ import { useApp } from "../contexte";
 import { api, type Evenement, type Habitude, type Objectif, type PrioriteJour, type Tache } from "../lib/api";
 import {
   aujourdhui,
-  debutSemaine,
   formaterDateCourte,
   formaterDateLongue,
   heureDuJour,
   heureLocale,
-  jourDepuisIso,
-  numeroDuJour,
 } from "../lib/dates";
 import { estEnRetard } from "./Taches";
 import { horaire } from "./Agenda";
@@ -19,14 +16,13 @@ import type { Page } from "../composants/BarreLaterale";
 import { Icone } from "../composants/Icone";
 
 export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
-  const { t, parametres, definirParametre, messageErreur, notifier } = useApp();
+  const { t, parametres, messageErreur, notifier } = useApp();
   const [maintenant, setMaintenant] = useState(() => new Date());
   const [taches, setTaches] = useState<Tache[] | null>(null);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [priorites, setPriorites] = useState<PrioriteJour[]>([]);
   const [objectifs, setObjectifs] = useState<Objectif[]>([]);
   const [habitudes, setHabitudes] = useState<Habitude[]>([]);
-  const [editionObjectif, setEditionObjectif] = useState<string | null>(null);
 
   // L'horloge avance toutes les 15 s ; le jour change tout seul à minuit.
   useEffect(() => {
@@ -76,17 +72,6 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
     [evenements, jour, heure],
   );
 
-  const resume = useMemo(() => {
-    const lundi = debutSemaine(jour);
-    const finies = (taches ?? []).filter((x) => x.statut === "termine" && x.termine_le);
-    const jours = finies.map((x) => jourDepuisIso(x.termine_le!));
-    return {
-      aujourdhui: jours.filter((d) => d === jour).length,
-      semaine: jours.filter((d) => d >= lundi && d <= jour).length,
-      total: (taches ?? []).filter((x) => x.statut === "termine").length,
-      retard: (taches ?? []).filter((x) => estEnRetard(x, jour)).length,
-    };
-  }, [taches, jour]);
 
   // Progression : priorités remplies + tâches dont l'échéance est aujourd'hui.
   const progression = useMemo(() => {
@@ -128,15 +113,9 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
   const importants = objectifs.filter((o) => o.important && (o.statut === "en_cours" || o.statut === "en_pause"));
   const habitudesFaites = habitudes.filter((h) => h.validations.includes(jour)).length;
 
-  async function enregistrerObjectif() {
-    if (editionObjectif === null) return;
-    if (await definirParametre("objectif_long_terme", editionObjectif)) setEditionObjectif(null);
-  }
 
   const prenom = parametres.prenom ?? "";
   const salutation = heureDuJour() >= 18 ? t.accueil.bonsoir(prenom) : t.accueil.bonjour(prenom);
-  const citation = t.citations[numeroDuJour(jour) % t.citations.length];
-  const objectif = parametres.objectif_long_terme ?? "";
 
   if (!taches) return <p className="vide">{t.commun.chargement}</p>;
 
@@ -252,37 +231,7 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
           )}
         </section>
 
-        <section className="carte citation">
-          <h2>{t.accueil.motivation}</h2>
-          <blockquote>{citation}</blockquote>
-        </section>
 
-        <section className="carte objectif">
-          <div className="carte-entete">
-            <h2>{t.accueil.objectif}</h2>
-            {parametres.objectif_long_terme_demo === "1" && <span className="etiquette demo">{t.commun.exemple}</span>}
-            {editionObjectif === null && (
-              <button className="bouton bouton-lien" onClick={() => setEditionObjectif(objectif)}>
-                {t.commun.modifier}
-              </button>
-            )}
-          </div>
-          {editionObjectif === null ? (
-            <p className={objectif ? "objectif-texte" : "texte-doux"}>{objectif || t.accueil.objectifVide}</p>
-          ) : (
-            <div className="formulaire">
-              <textarea autoFocus rows={3} maxLength={500} value={editionObjectif} onChange={(e) => setEditionObjectif(e.target.value)} />
-              <div className="actions-ligne">
-                <button className="bouton" onClick={() => setEditionObjectif(null)}>
-                  {t.commun.annuler}
-                </button>
-                <button className="bouton bouton-principal" onClick={enregistrerObjectif}>
-                  {t.commun.enregistrer}
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
 
         <section className="carte taches-du-jour">
           <div className="carte-entete">
@@ -338,27 +287,6 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
           )}
         </section>
 
-        <section className="carte resume">
-          <h2>{t.accueil.resume}</h2>
-          <div className="chiffres">
-            <div>
-              <p className="grand-chiffre">{resume.aujourdhui}</p>
-              <p className="texte-doux">{t.accueil.aujourdhui}</p>
-            </div>
-            <div>
-              <p className="grand-chiffre">{resume.semaine}</p>
-              <p className="texte-doux">{t.accueil.semaine}</p>
-            </div>
-            <div>
-              <p className="grand-chiffre">{resume.total}</p>
-              <p className="texte-doux">{t.accueil.total}</p>
-            </div>
-            <div>
-              <p className={`grand-chiffre${resume.retard ? " alerte" : ""}`}>{resume.retard}</p>
-              <p className="texte-doux">{t.accueil.enRetard}</p>
-            </div>
-          </div>
-        </section>
       </div>
     </div>
   );

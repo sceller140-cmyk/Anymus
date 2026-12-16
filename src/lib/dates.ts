@@ -107,13 +107,6 @@ export function formaterInstant(iso: string, locale: string): string {
   });
 }
 
-/** Numéro du jour dans l'année (pour choisir la pensée du jour). */
-export function numeroDuJour(jour: string): number {
-  const d = versDate(jour);
-  const debut = Date.UTC(d.getUTCFullYear(), 0, 1);
-  return Math.floor((d.getTime() - debut) / 86_400_000);
-}
-
 /** Nom de fichier horodaté, ex. 2026-12-16_0830. */
 export function horodatageFichier(): string {
   return `${aujourdhui()}_${heureLocale().replace(":", "")}`;

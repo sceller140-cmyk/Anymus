@@ -8,7 +8,6 @@ export const PRIORITES: Priorite[] = ["basse", "normale", "elevee", "urgente"];
 export const STATUTS: Statut[] = ["a_faire", "en_cours", "termine"];
 export const ACCENTS = ["or", "platine", "jade", "indigo"] as const;
 export type Accent = (typeof ACCENTS)[number];
-export type Langue = "fr" | "en";
 
 export interface Tache {
   id: number;

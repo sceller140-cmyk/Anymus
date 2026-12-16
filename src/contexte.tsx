@@ -1,11 +1,8 @@
-// Contexte global : paramètres enregistrés, langue (textes FR/EN), couleur d'accent
+// Contexte global : paramètres enregistrés, textes de l'interface (français), couleur d'accent
 // et petits messages de confirmation ou d'erreur affichés en bas de l'écran.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, type Accent, type Langue, type Parametres } from "./lib/api";
+import { api, type Accent, type Parametres } from "./lib/api";
 import fr, { type Textes } from "./i18n/fr";
-import en from "./i18n/en";
-
-const TEXTES: Record<Langue, Textes> = { fr, en };
 
 /** Les quatre accents (V2.5) : valeur normale, claire et foncée. */
 export const COULEURS_ACCENT: Record<Accent, { normal: string; clair: string; fonce: string }> = {
@@ -31,7 +28,6 @@ interface Notification {
 
 interface ValeurContexte {
   t: Textes;
-  langue: Langue;
   parametres: Parametres;
   pret: boolean;
   definirParametre: (cle: string, valeur: string) => Promise<boolean>;
@@ -50,8 +46,8 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const compteur = useRef(0);
 
-  const langue: Langue = parametres.langue === "en" ? "en" : "fr";
-  const t = TEXTES[langue];
+  // Interface en français seulement (V2.5) : une ancienne préférence « en » est ignorée.
+  const t = fr;
 
   const notifier = useCallback((texte: string, type: "succes" | "erreur" = "succes") => {
     const id = ++compteur.current;
@@ -82,15 +78,14 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
     rechargerParametres();
   }, [rechargerParametres]);
 
-  // Applique la couleur d'accent et la langue du document.
+  // Applique la couleur d'accent.
   useEffect(() => {
     const c = COULEURS_ACCENT[accentValide(parametres.accent)];
     const style = document.documentElement.style;
     style.setProperty("--accent", c.normal);
     style.setProperty("--accent-clair", c.clair);
     style.setProperty("--accent-fonce", c.fonce);
-    document.documentElement.lang = langue;
-  }, [parametres.accent, langue]);
+  }, [parametres.accent]);
 
   const definirParametre = useCallback(
     async (cle: string, valeur: string) => {
@@ -110,7 +105,6 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
   const valeur = useMemo(
     () => ({
       t,
-      langue,
       parametres,
       pret,
       definirParametre,
@@ -119,7 +113,7 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
       notifier,
       notifications,
     }),
-    [t, langue, parametres, pret, definirParametre, rechargerParametres, messageErreur, notifier, notifications],
+    [t, parametres, pret, definirParametre, rechargerParametres, messageErreur, notifier, notifications],
   );
 
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;

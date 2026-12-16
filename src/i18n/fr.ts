@@ -1,5 +1,5 @@
-// Textes de l'interface en français (langue de référence).
-// Toute nouvelle clé ajoutée ici doit aussi être ajoutée dans en.ts (TypeScript le vérifie).
+// Textes de l'interface. Anymus est en français seulement depuis la V2.5 ; la structure
+// (un objet de textes typé, Textes) est gardée pour pouvoir rajouter une langue plus tard.
 
 const fr = {
   locale: "fr-FR",
@@ -38,9 +38,6 @@ const fr = {
     bonsoir: (prenom: string) => (prenom ? `Bonsoir, ${prenom}` : "Bonsoir"),
     priorites: "Les 3 priorités du jour",
     prioriteVide: (n: number) => `Priorité ${n}…`,
-    motivation: "Pensée du jour",
-    objectif: "Objectif à long terme",
-    objectifVide: "Aucun objectif défini. Clique sur « Modifier » pour en écrire un.",
     progression: "Progression du jour",
     progressionDetail: (faits: number, total: number) => `${faits} sur ${total} éléments terminés`,
     progressionAide: "Compte les priorités du jour remplies et les tâches qui arrivent à échéance aujourd'hui.",
@@ -52,11 +49,7 @@ const fr = {
     evenements: "Prochains événements",
     aucunEvenement: "Aucun événement à venir.",
     voirAgenda: "Ouvrir l'agenda",
-    resume: "Tâches terminées",
     aujourdhui: "Aujourd'hui",
-    semaine: "Cette semaine",
-    total: "Au total",
-    enRetard: "En retard",
     marquerTerminee: "Marquer comme terminée",
     habitudesDuJour: "Habitudes du jour",
     voirHabitudes: "Voir les habitudes",
@@ -66,18 +59,6 @@ const fr = {
     voirObjectifs: "Voir les objectifs",
     aucunObjectifImportant: "Aucun objectif marqué « important ». Coche cette option dans un objectif pour le voir ici.",
   },
-  citations: [
-    "Un petit pas chaque jour vaut mieux qu'un grand bond une fois par an.",
-    "Commence là où tu es. Utilise ce que tu as. Fais ce que tu peux.",
-    "La discipline, c'est choisir ce que tu veux le plus plutôt que ce que tu veux maintenant.",
-    "Ce qui se mesure s'améliore.",
-    "Termine une chose avant d'en commencer trois.",
-    "La régularité bat le talent quand le talent n'est pas régulier.",
-    "Fais aujourd'hui ce que ton futur toi te remerciera d'avoir fait.",
-    "Le meilleur moment pour commencer était hier. Le deuxième meilleur, c'est maintenant.",
-    "La clarté précède l'action.",
-    "Un jour à la fois, une tâche à la fois.",
-  ],
   taches: {
     titre: "Tâches",
     nouvelle: "Nouvelle tâche",
@@ -219,7 +200,6 @@ const fr = {
   parametres: {
     titre: "Paramètres",
     apparence: "Apparence",
-    langue: "Langue",
     prenom: "Prénom (pour le message d'accueil)",
     accent: "Couleur d'accent",
     accents: { or: "Or", platine: "Platine", jade: "Jade", indigo: "Indigo" },

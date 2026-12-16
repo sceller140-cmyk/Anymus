@@ -406,10 +406,6 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.grand-chiffre.alerte {
-  color: var(--danger);
-}
-
 /* ---------- Formulaires et modales ---------- */
 
 .formulaire {
@@ -590,20 +586,11 @@ textarea {
 .grille-accueil .progression {
   grid-column: span 3;
 }
-.grille-accueil .citation {
-  grid-column: span 3;
-}
-.grille-accueil .objectif {
-  grid-column: span 3;
-}
 .grille-accueil .taches-du-jour {
   grid-column: span 3;
 }
 .grille-accueil .evenements {
   grid-column: span 3;
-}
-.grille-accueil .resume {
-  grid-column: span 6;
 }
 
 .liste-priorites {
@@ -658,20 +645,6 @@ textarea {
   transition: width var(--d-vue) var(--courbe-douce);
 }
 
-blockquote {
-  margin: 0;
-  font-size: 1.1rem;
-  font-style: italic;
-  font-weight: 300;
-  line-height: 1.55;
-  border-left: 2px solid var(--accent);
-  padding-left: 1rem;
-}
-
-.objectif-texte {
-  font-size: 1.05rem;
-}
-
 .liste-simple {
   list-style: none;
   padding: 0;
@@ -721,12 +694,6 @@ blockquote {
 .case-ronde:hover {
   border-color: var(--accent);
   color: var(--accent);
-}
-
-.chiffres {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
 }
 
 /* ---------- Tâches ---------- */
@@ -1628,8 +1595,7 @@ blockquote {
 .compteur,
 .numero-jour,
 .pourcent,
-.horloge,
-.chiffres {
+.horloge {
   font-variant-numeric: tabular-nums;
 }
 
