@@ -6,6 +6,8 @@ import { BarreLaterale, PAGES_A_VENIR, type Page } from "./composants/BarreLater
 import { Accueil } from "./pages/Accueil";
 import { Taches } from "./pages/Taches";
 import { Agenda } from "./pages/Agenda";
+import { Objectifs } from "./pages/Objectifs";
+import { Habitudes } from "./pages/Habitudes";
 import { Parametres } from "./pages/Parametres";
 import { BientotDisponible } from "./pages/BientotDisponible";
 
@@ -20,6 +22,8 @@ function Coquille() {
   if (version) contenu = <BientotDisponible page={page} version={version} />;
   else if (page === "taches") contenu = <Taches />;
   else if (page === "agenda") contenu = <Agenda />;
+  else if (page === "objectifs") contenu = <Objectifs />;
+  else if (page === "habitudes") contenu = <Habitudes />;
   else if (page === "parametres") contenu = <Parametres />;
   else contenu = <Accueil onNaviguer={setPage} />;
 

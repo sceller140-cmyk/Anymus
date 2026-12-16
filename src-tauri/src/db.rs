@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 1;
+pub const VERSION_SCHEMA: i32 = 2;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
@@ -60,6 +60,52 @@ const MIGRATIONS: &[&str] = &[
     CREATE TABLE parametres (
         cle    TEXT PRIMARY KEY,
         valeur TEXT NOT NULL
+    );
+    "#,
+    // Version 2 (V2) : objectifs hiérarchiques, étapes, lien tâche → objectif, habitudes.
+    // Aucune donnée existante n'est modifiée : on ajoute des tables et une colonne vide.
+    r#"
+    CREATE TABLE objectifs (
+        id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+        parent_id            INTEGER REFERENCES objectifs(id) ON DELETE SET NULL,
+        niveau               TEXT    NOT NULL
+                             CHECK (niveau IN ('long_terme','annuel','mensuel','hebdomadaire')),
+        titre                TEXT    NOT NULL,
+        description          TEXT    NOT NULL DEFAULT '',
+        date_debut           TEXT,
+        date_fin             TEXT,
+        statut               TEXT    NOT NULL DEFAULT 'en_cours'
+                             CHECK (statut IN ('en_cours','en_pause','atteint','abandonne')),
+        progression_manuelle INTEGER CHECK (progression_manuelle BETWEEN 0 AND 100),
+        important            INTEGER NOT NULL DEFAULT 0,
+        cree_le              TEXT    NOT NULL,
+        modifie_le           TEXT    NOT NULL
+    );
+    CREATE INDEX idx_objectifs_parent ON objectifs(parent_id);
+    CREATE TABLE etapes_objectif (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        objectif_id INTEGER NOT NULL REFERENCES objectifs(id) ON DELETE CASCADE,
+        titre       TEXT    NOT NULL,
+        faite       INTEGER NOT NULL DEFAULT 0,
+        position    INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE INDEX idx_etapes_objectif ON etapes_objectif(objectif_id);
+    ALTER TABLE taches ADD COLUMN objectif_id INTEGER REFERENCES objectifs(id) ON DELETE SET NULL;
+    CREATE INDEX idx_taches_objectif ON taches(objectif_id);
+    CREATE TABLE habitudes (
+        id                INTEGER PRIMARY KEY AUTOINCREMENT,
+        nom               TEXT    NOT NULL,
+        objectif          TEXT    NOT NULL DEFAULT '',
+        jours_par_semaine INTEGER NOT NULL DEFAULT 7 CHECK (jours_par_semaine BETWEEN 1 AND 7),
+        position          INTEGER NOT NULL DEFAULT 0,
+        depuis            TEXT    NOT NULL,
+        cree_le           TEXT    NOT NULL,
+        modifie_le        TEXT    NOT NULL
+    );
+    CREATE TABLE validations_habitude (
+        habitude_id INTEGER NOT NULL REFERENCES habitudes(id) ON DELETE CASCADE,
+        date        TEXT    NOT NULL,
+        PRIMARY KEY (habitude_id, date)
     );
     "#,
 ];
@@ -178,7 +224,8 @@ pub fn migrer(conn: &mut Connection) -> Result<(), String> {
 /// Ouvre la base au démarrage :
 /// 1. si elle existe déjà, en fait une sauvegarde datée (avant toute migration) ;
 /// 2. applique les migrations ;
-/// 3. injecte les données de démonstration si c'est le tout premier lancement.
+/// 3. injecte les données de démonstration si c'est le tout premier lancement ;
+/// 4. crée les six habitudes de départ (une seule fois, V2).
 /// Renvoie la connexion et le chemin de la sauvegarde créée, s'il y en a une.
 pub fn ouvrir_au_demarrage(chemins: &Chemins) -> Result<(Connection, Option<PathBuf>), String> {
     if let Some(parent) = chemins.base.parent() {
@@ -195,6 +242,7 @@ pub fn ouvrir_au_demarrage(chemins: &Chemins) -> Result<(Connection, Option<Path
     };
     migrer(&mut conn)?;
     injecter_demo_si_premier_lancement(&conn)?;
+    crate::habitudes::creer_initiales_si_absentes(&conn)?;
     Ok((conn, sauvegarde))
 }
 
@@ -354,6 +402,100 @@ mod tests {
         // Une sauvegarde est une vraie base lisible contenant les données.
         let copie = Connection::open(chemins.sauvegardes.join(&liste[0])).unwrap();
         assert_eq!(compter(&copie, "taches"), 6);
+    }
+
+    /// Condition de passage de la V2 : une base V1 remplie survit à la migration.
+    #[test]
+    fn base_v1_intacte_apres_migration_v2() {
+        let d = dossier_temp("v1-vers-v2");
+        let chemins = Chemins::depuis_dossier(&d);
+        // Fabrique une base « V1 » : uniquement la première migration, puis des données.
+        {
+            let mut conn = Connection::open(&chemins.base).unwrap();
+            let tx = conn.transaction().unwrap();
+            tx.execute_batch(MIGRATIONS[0]).unwrap();
+            tx.pragma_update(None, "user_version", 1).unwrap();
+            tx.commit().unwrap();
+            injecter_demo_si_premier_lancement(&conn).unwrap();
+            conn.execute_batch(
+                "INSERT INTO taches (titre, description, priorite, echeance, categorie, statut, position, cree_le, modifie_le)
+                 VALUES ('Ma tâche V1', 'détail', 'urgente', '2026-12-20', 'Perso', 'en_cours', 3, 'a', 'b');
+                 INSERT INTO evenements (titre, date, heure_debut, cree_le, modifie_le) VALUES ('Mon RDV', '2026-12-18', '10:00', 'a', 'b');
+                 INSERT INTO priorites_jour (date, rang, texte, faite) VALUES ('2026-12-16', 1, 'Prio', 1);
+                 INSERT INTO parametres (cle, valeur) VALUES ('prenom', 'Clive'), ('accent', 'violet');",
+            )
+            .unwrap();
+        }
+        let avant = {
+            let conn = Connection::open(&chemins.base).unwrap();
+            let lire = |sql: &str| -> Vec<String> {
+                let mut st = conn.prepare(sql).unwrap();
+                st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|x| x.unwrap()).collect()
+            };
+            (
+                lire("SELECT id || titre || description || priorite || IFNULL(echeance,'') || categorie || statut || position || cree_le || modifie_le || IFNULL(termine_le,'') || demo FROM taches ORDER BY id"),
+                lire("SELECT id || titre || date || IFNULL(heure_debut,'') || IFNULL(heure_fin,'') || demo FROM evenements ORDER BY id"),
+                lire("SELECT date || rang || texte || faite FROM priorites_jour"),
+                lire("SELECT cle || '=' || valeur FROM parametres ORDER BY cle"),
+            )
+        };
+        assert_eq!(avant.0.len(), 7);
+
+        let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        // La sauvegarde est faite AVANT la migration : elle est encore en version 1.
+        let copie = Connection::open(sauvegarde.unwrap()).unwrap();
+        let v: i32 = copie.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 1);
+        let v: i32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
+        assert_eq!(v, 2);
+
+        let lire = |sql: &str| -> Vec<String> {
+            let mut st = conn.prepare(sql).unwrap();
+            st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|x| x.unwrap()).collect()
+        };
+        assert_eq!(avant.0, lire("SELECT id || titre || description || priorite || IFNULL(echeance,'') || categorie || statut || position || cree_le || modifie_le || IFNULL(termine_le,'') || demo FROM taches ORDER BY id"));
+        assert_eq!(avant.1, lire("SELECT id || titre || date || IFNULL(heure_debut,'') || IFNULL(heure_fin,'') || demo FROM evenements ORDER BY id"));
+        assert_eq!(avant.2, lire("SELECT date || rang || texte || faite FROM priorites_jour"));
+        // Paramètres : identiques, plus le repère des habitudes de départ.
+        let mut attendus = avant.3.clone();
+        attendus.push("habitudes_initiales_creees=1".into());
+        attendus.sort();
+        assert_eq!(attendus, lire("SELECT cle || '=' || valeur FROM parametres ORDER BY cle"));
+        // Les tâches existantes ne sont liées à aucun objectif ; les 6 habitudes sont là.
+        assert_eq!(compter(&conn, "taches WHERE objectif_id IS NOT NULL"), 0);
+        assert_eq!(compter(&conn, "habitudes"), 6);
+        assert_eq!(compter(&conn, "validations_habitude"), 0);
+        // Les données V1 passent par les fonctions habituelles sans erreur.
+        assert_eq!(crate::modele::lister_taches(&conn).unwrap().len(), 7);
+    }
+
+    /// Vérifie la migration sur une COPIE d'une vraie base (jamais l'originale).
+    /// Lancer avec : ANYMUS_COPIE_BASE=chemin\copie.db cargo test copie_reelle -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn copie_reelle_migree_sans_perte() {
+        let Ok(chemin) = std::env::var("ANYMUS_COPIE_BASE") else { return };
+        let chemin = PathBuf::from(chemin);
+        let compter_tout = |conn: &Connection| -> Vec<i64> {
+            ["taches", "evenements", "priorites_jour", "parametres"].iter().map(|t| compter(conn, t)).collect()
+        };
+        let empreinte = |conn: &Connection| -> String {
+            conn.query_row(
+                "SELECT group_concat(id || titre || statut || position || IFNULL(echeance,'') || demo, '|') FROM (SELECT * FROM taches ORDER BY id)",
+                [], |r| r.get::<_, Option<String>>(0)).unwrap().unwrap_or_default()
+        };
+        let (avant, empreinte_avant) = {
+            let conn = Connection::open(&chemin).unwrap();
+            (compter_tout(&conn), empreinte(&conn))
+        };
+        let chemins = Chemins { base: chemin.clone(), sauvegardes: chemin.with_extension("sauvegardes") };
+        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let apres = compter_tout(&conn);
+        println!("avant (tâches, événements, priorités, paramètres) = {avant:?}");
+        println!("après                                              = {apres:?}");
+        assert_eq!(avant[..3], apres[..3]);
+        assert_eq!(empreinte_avant, empreinte(&conn));
+        println!("habitudes : {}", compter(&conn, "habitudes"));
     }
 
     #[test]

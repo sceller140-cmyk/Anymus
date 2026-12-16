@@ -1,4 +1,5 @@
-//! Données de la V1 : tâches, événements, priorités du jour, paramètres.
+//! Tâches, événements, priorités du jour, paramètres (V1).
+//! Depuis la V2, une tâche peut être liée à un objectif (`objectif_id`).
 //! Les erreurs de validation sont renvoyées sous forme de codes courts
 //! (ex. `titre_vide`) que l'interface traduit en français ou en anglais.
 
@@ -13,7 +14,8 @@ pub const STATUTS: [&str; 3] = ["a_faire", "en_cours", "termine"];
 /// Paramètres modifiables depuis l'interface.
 pub const PARAMETRES_PUBLICS: [&str; 4] = ["accent", "langue", "prenom", "objectif_long_terme"];
 /// Paramètres internes, conservés dans les sauvegardes JSON.
-pub const PARAMETRES_INTERNES: [&str; 2] = ["demo_injectee", "objectif_long_terme_demo"];
+pub const PARAMETRES_INTERNES: [&str; 3] =
+    ["demo_injectee", "objectif_long_terme_demo", "habitudes_initiales_creees"];
 
 const LONGUEUR_TITRE_MAX: usize = 200;
 const LONGUEUR_TEXTE_MAX: usize = 5000;
@@ -56,7 +58,7 @@ pub fn heure_valide(s: &str) -> bool {
     }
 }
 
-fn verifier_titre(titre: &str) -> Result<String, String> {
+pub(crate) fn verifier_titre(titre: &str) -> Result<String, String> {
     let t = titre.trim();
     if t.is_empty() {
         return Err("titre_vide".into());
@@ -67,14 +69,14 @@ fn verifier_titre(titre: &str) -> Result<String, String> {
     Ok(t.to_string())
 }
 
-fn verifier_texte(texte: &str) -> Result<String, String> {
+pub(crate) fn verifier_texte(texte: &str) -> Result<String, String> {
     if texte.chars().count() > LONGUEUR_TEXTE_MAX {
         return Err("texte_trop_long".into());
     }
     Ok(texte.trim().to_string())
 }
 
-fn optionnel(s: &Option<String>) -> Option<String> {
+pub(crate) fn optionnel(s: &Option<String>) -> Option<String> {
     s.as_ref()
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
@@ -96,6 +98,9 @@ pub struct Tache {
     pub modifie_le: String,
     pub termine_le: Option<String>,
     pub demo: bool,
+    /// Objectif auquel la tâche contribue (V2). Absent des exports de la V1.
+    #[serde(default)]
+    pub objectif_id: Option<i64>,
 }
 
 /// Ce que l'interface envoie pour créer ou modifier une tâche.
@@ -109,6 +114,8 @@ pub struct SaisieTache {
     #[serde(default)]
     pub categorie: String,
     pub statut: String,
+    #[serde(default)]
+    pub objectif_id: Option<i64>,
 }
 
 pub fn valider_tache(s: &SaisieTache) -> Result<SaisieTache, String> {
@@ -137,11 +144,20 @@ pub fn valider_tache(s: &SaisieTache) -> Result<SaisieTache, String> {
         echeance,
         categorie,
         statut: s.statut.clone(),
+        objectif_id: s.objectif_id,
     })
 }
 
+/// L'objectif choisi doit exister.
+fn verifier_objectif_lie(conn: &Connection, s: &SaisieTache) -> Result<(), String> {
+    match s.objectif_id {
+        Some(id) if !crate::objectifs::objectif_existe(conn, id)? => Err("objectif_introuvable".into()),
+        _ => Ok(()),
+    }
+}
+
 const COLONNES_TACHE: &str = "id, titre, description, priorite, echeance, categorie, statut, position,
-                              cree_le, modifie_le, termine_le, demo";
+                              cree_le, modifie_le, termine_le, demo, objectif_id";
 
 fn ligne_tache(r: &Row) -> rusqlite::Result<Tache> {
     Ok(Tache {
@@ -157,6 +173,7 @@ fn ligne_tache(r: &Row) -> rusqlite::Result<Tache> {
         modifie_le: r.get(9)?,
         termine_le: r.get(10)?,
         demo: r.get::<_, i64>(11)? != 0,
+        objectif_id: r.get(12)?,
     })
 }
 
@@ -196,15 +213,16 @@ fn position_en_fin(conn: &Connection, statut: &str) -> Result<i64, String> {
 
 pub fn creer_tache(conn: &Connection, saisie: &SaisieTache) -> Result<Tache, String> {
     let s = valider_tache(saisie)?;
+    verifier_objectif_lie(conn, &s)?;
     let position = position_en_fin(conn, &s.statut)?;
     let termine = if s.statut == "termine" { SQL_MAINTENANT } else { "NULL" };
     conn.execute(
         &format!(
             "INSERT INTO taches (titre, description, priorite, echeance, categorie, statut, position,
-                                 cree_le, modifie_le, termine_le, demo)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, {SQL_MAINTENANT}, {SQL_MAINTENANT}, {termine}, 0)"
+                                 cree_le, modifie_le, termine_le, demo, objectif_id)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, {SQL_MAINTENANT}, {SQL_MAINTENANT}, {termine}, 0, ?8)"
         ),
-        params![s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position],
+        params![s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, s.objectif_id],
     )
     .map_err(|e| e.to_string())?;
     lire_tache(conn, conn.last_insert_rowid())
@@ -212,6 +230,7 @@ pub fn creer_tache(conn: &Connection, saisie: &SaisieTache) -> Result<Tache, Str
 
 pub fn modifier_tache(conn: &Connection, id: i64, saisie: &SaisieTache) -> Result<Tache, String> {
     let s = valider_tache(saisie)?;
+    verifier_objectif_lie(conn, &s)?;
     let avant = lire_tache(conn, id)?;
     let (position, termine_sql) = if avant.statut == s.statut {
         (avant.position, "termine_le")
@@ -225,10 +244,10 @@ pub fn modifier_tache(conn: &Connection, id: i64, saisie: &SaisieTache) -> Resul
         &format!(
             "UPDATE taches SET titre = ?1, description = ?2, priorite = ?3, echeance = ?4,
                     categorie = ?5, statut = ?6, position = ?7, modifie_le = {SQL_MAINTENANT},
-                    termine_le = {termine_sql}, demo = 0
+                    termine_le = {termine_sql}, demo = 0, objectif_id = ?9
              WHERE id = ?8"
         ),
-        params![s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, id],
+        params![s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, id, s.objectif_id],
     )
     .map_err(|e| e.to_string())?;
     lire_tache(conn, id)
@@ -244,6 +263,7 @@ pub fn deplacer_tache(conn: &Connection, id: i64, statut: &str) -> Result<Tache,
         echeance: avant.echeance,
         categorie: avant.categorie,
         statut: statut.to_string(),
+        objectif_id: avant.objectif_id,
     };
     let demo = avant.demo;
     let t = modifier_tache(conn, id, &saisie)?;
@@ -592,6 +612,7 @@ mod tests {
             echeance: Some("2026-12-20".into()),
             categorie: "Test".into(),
             statut: statut.into(),
+            objectif_id: None,
         }
     }
 

@@ -1,7 +1,7 @@
 // Tâches : Kanban à trois colonnes, recherche, filtres, tri, glisser-déposer.
 import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
 import { useApp } from "../contexte";
-import { api, PRIORITES, STATUTS, type Priorite, type Statut, type Tache } from "../lib/api";
+import { api, PRIORITES, STATUTS, type Objectif, type Priorite, type Statut, type Tache } from "../lib/api";
 import { aujourdhui, formaterDateCourte } from "../lib/dates";
 import { FormulaireTache } from "../composants/FormulaireTache";
 import { Confirmation } from "../composants/Modale";
@@ -17,6 +17,7 @@ export function estEnRetard(t: Tache, jour: string): boolean {
 export function Taches() {
   const { t, messageErreur, notifier } = useApp();
   const [taches, setTaches] = useState<Tache[] | null>(null);
+  const [objectifs, setObjectifs] = useState<Objectif[]>([]);
   const [recherche, setRecherche] = useState("");
   const [filtrePriorite, setFiltrePriorite] = useState<Priorite | "">("");
   const [filtreCategorie, setFiltreCategorie] = useState("");
@@ -29,7 +30,9 @@ export function Taches() {
 
   const charger = useCallback(async () => {
     try {
-      setTaches(await api.taches());
+      const [ta, ob] = await Promise.all([api.taches(), api.objectifs()]);
+      setTaches(ta);
+      setObjectifs(ob);
     } catch (e) {
       notifier(messageErreur(e), "erreur");
     }
@@ -196,6 +199,7 @@ export function Taches() {
                     key={x.id}
                     tache={x}
                     jour={jour}
+                    objectif={objectifs.find((o) => o.id === x.objectif_id)}
                     precedent={STATUTS[i - 1]}
                     suivant={STATUTS[i + 1]}
                     onOuvrir={() => setEdition({ tache: x })}
@@ -214,6 +218,7 @@ export function Taches() {
           tache={edition.tache}
           statutInitial={edition.statut}
           categories={categories}
+          objectifs={objectifs}
           onFermer={() => setEdition(null)}
           onEnregistre={(maj) => {
             setEdition(null);
@@ -242,6 +247,7 @@ export function Taches() {
 interface PropsCarte {
   tache: Tache;
   jour: string;
+  objectif?: Objectif;
   precedent?: Statut;
   suivant?: Statut;
   onOuvrir: () => void;
@@ -249,7 +255,7 @@ interface PropsCarte {
   onSupprimer: () => void;
 }
 
-function CarteTache({ tache, jour, precedent, suivant, onOuvrir, onDeplacer, onSupprimer }: PropsCarte) {
+function CarteTache({ tache, jour, objectif, precedent, suivant, onOuvrir, onDeplacer, onSupprimer }: PropsCarte) {
   const { t } = useApp();
   const retard = estEnRetard(tache, jour);
   const duJour = tache.echeance === jour && tache.statut !== "termine";
@@ -271,6 +277,11 @@ function CarteTache({ tache, jour, precedent, suivant, onOuvrir, onDeplacer, onS
       <div className="carte-meta">
         <span className={`pastille pastille-${tache.priorite}`}>{t.taches.priorites[tache.priorite]}</span>
         {tache.categorie && <span className="etiquette">{tache.categorie}</span>}
+        {objectif && (
+          <span className="etiquette etiquette-objectif" title={t.taches.champs.objectif}>
+            ◎ {objectif.titre}
+          </span>
+        )}
         {tache.echeance && (
           <span className={`echeance${retard ? " en-retard" : duJour ? " du-jour" : ""}`}>
             {retard ? `${t.taches.enRetard} · ` : duJour ? `${t.taches.aujourdhui} · ` : ""}

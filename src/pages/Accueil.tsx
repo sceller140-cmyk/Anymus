@@ -1,7 +1,7 @@
 // Accueil (Command Center) : vue d'ensemble de la journée.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "../contexte";
-import { api, type Evenement, type PrioriteJour, type Tache } from "../lib/api";
+import { api, type Evenement, type Habitude, type Objectif, type PrioriteJour, type Tache } from "../lib/api";
 import {
   aujourdhui,
   debutSemaine,
@@ -14,6 +14,7 @@ import {
 } from "../lib/dates";
 import { estEnRetard } from "./Taches";
 import { horaire } from "./Agenda";
+import { periodeObjectif } from "./Objectifs";
 import type { Page } from "../composants/BarreLaterale";
 import { Icone } from "../composants/Icone";
 
@@ -23,6 +24,8 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
   const [taches, setTaches] = useState<Tache[] | null>(null);
   const [evenements, setEvenements] = useState<Evenement[]>([]);
   const [priorites, setPriorites] = useState<PrioriteJour[]>([]);
+  const [objectifs, setObjectifs] = useState<Objectif[]>([]);
+  const [habitudes, setHabitudes] = useState<Habitude[]>([]);
   const [editionObjectif, setEditionObjectif] = useState<string | null>(null);
 
   // L'horloge avance toutes les 15 s ; le jour change tout seul à minuit.
@@ -35,10 +38,18 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
 
   const charger = useCallback(async () => {
     try {
-      const [ta, ev, pr] = await Promise.all([api.taches(), api.evenements(), api.priorites(jour)]);
+      const [ta, ev, pr, ob, ha] = await Promise.all([
+        api.taches(),
+        api.evenements(),
+        api.priorites(jour),
+        api.objectifs(),
+        api.habitudes(jour),
+      ]);
       setTaches(ta);
       setEvenements(ev);
       setPriorites(pr);
+      setObjectifs(ob);
+      setHabitudes(ha);
     } catch (e) {
       notifier(messageErreur(e), "erreur");
     }
@@ -104,6 +115,19 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
     }
   }
 
+  async function cocherHabitude(h: Habitude) {
+    const faite = !h.validations.includes(jour);
+    try {
+      await api.cocherHabitude(h.id, jour, faite);
+      setHabitudes(await api.habitudes(jour));
+    } catch (e) {
+      notifier(messageErreur(e), "erreur");
+    }
+  }
+
+  const importants = objectifs.filter((o) => o.important && (o.statut === "en_cours" || o.statut === "en_pause"));
+  const habitudesFaites = habitudes.filter((h) => h.validations.includes(jour)).length;
+
   async function enregistrerObjectif() {
     if (editionObjectif === null) return;
     if (await definirParametre("objectif_long_terme", editionObjectif)) setEditionObjectif(null);
@@ -150,6 +174,73 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
             </>
           )}
           <p className="aide">{t.accueil.progressionAide}</p>
+        </section>
+
+        <section className="carte habitudes-du-jour">
+          <div className="carte-entete">
+            <h2>{t.accueil.habitudesDuJour}</h2>
+            {habitudes.length > 0 && <span className="texte-doux">{t.accueil.habitudesFaites(habitudesFaites, habitudes.length)}</span>}
+            <button className="bouton bouton-lien" onClick={() => onNaviguer("habitudes")}>
+              {t.accueil.voirHabitudes}
+            </button>
+          </div>
+          {habitudes.length === 0 ? (
+            <p className="texte-doux">{t.accueil.aucuneHabitude}</p>
+          ) : (
+            <ul className="liste-simple">
+              {habitudes.map((h) => {
+                const faite = h.validations.includes(jour);
+                return (
+                  <li key={h.id} className={faite ? "terminee" : ""}>
+                    <button
+                      className={`case-ronde${faite ? " cochee" : ""}`}
+                      title={t.habitudes.cocher}
+                      aria-label={`${h.nom} — ${t.habitudes.cocher}`}
+                      aria-pressed={faite}
+                      onClick={() => cocherHabitude(h)}
+                    >
+                      <Icone nom="coche" taille={14} />
+                    </button>
+                    <span className="ligne-titre">{h.nom}</span>
+                    {h.stats.serie_actuelle > 0 && (
+                      <span className="etiquette">
+                        {t.habitudes.serie} :{" "}
+                        {h.stats.unite === "jours" ? t.habitudes.jours(h.stats.serie_actuelle) : t.habitudes.semaines(h.stats.serie_actuelle)}
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="carte objectifs-importants">
+          <div className="carte-entete">
+            <h2>{t.accueil.objectifsImportants}</h2>
+            <button className="bouton bouton-lien" onClick={() => onNaviguer("objectifs")}>
+              {t.accueil.voirObjectifs}
+            </button>
+          </div>
+          {importants.length === 0 ? (
+            <p className="texte-doux">{t.accueil.aucunObjectifImportant}</p>
+          ) : (
+            <ul className="liste-objectifs-accueil">
+              {importants.map((o) => (
+                <li key={o.id}>
+                  <div className="objectif-titre-ligne">
+                    <span className="ligne-titre">{o.titre}</span>
+                    <span className="etiquette etiquette-niveau">{t.objectifs.niveaux[o.niveau]}</span>
+                    <strong className="pourcent">{o.progression} %</strong>
+                  </div>
+                  <div className="barre-progression" role="progressbar" aria-valuenow={o.progression} aria-valuemin={0} aria-valuemax={100}>
+                    <div style={{ width: `${o.progression}%` }} />
+                  </div>
+                  {periodeObjectif(o, t) && <small className="texte-doux">{periodeObjectif(o, t)}</small>}
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         <section className="carte citation">

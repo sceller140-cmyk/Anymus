@@ -202,13 +202,9 @@ export function Parametres() {
           message={
             <>
               <p>
-                {p.importResume(
-                  importEnAttente.resume.taches,
-                  importEnAttente.resume.evenements,
-                  importEnAttente.resume.priorites,
-                  formaterInstant(importEnAttente.resume.exporte_le, t.locale),
-                )}
+                {p.importResume(importEnAttente.resume, formaterInstant(importEnAttente.resume.exporte_le, t.locale))}
               </p>
+              {importEnAttente.resume.habitudes === 0 && <p className="texte-doux">{p.importV1}</p>}
               <p className="avertissement">{p.importAvertissement}</p>
             </>
           }

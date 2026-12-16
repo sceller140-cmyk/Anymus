@@ -30,12 +30,15 @@ L'installateur se trouve ensuite dans `src-tauri/target/release/bundle/`.
 | `src-tauri/tauri.conf.json` | Nom, fenêtre, identifiant de l'app |
 | `src-tauri/capabilities/` | Permissions accordées à l'interface |
 | `src-tauri/icons/` | Icônes (provisoires, celles de Tauri) |
-| `src/pages/` | Écrans : Accueil, Tâches, Agenda, Paramètres, modules à venir |
-| `src/composants/` | Éléments réutilisables (barre latérale, modales, formulaires, icônes) |
+| `src/pages/` | Écrans : Accueil, Tâches, Agenda, Objectifs, Habitudes, Paramètres, modules à venir |
+| `src/composants/` | Éléments réutilisables (barre latérale, modales, formulaires de tâche, d'événement, d'objectif et d'habitude, icônes) |
 | `src/i18n/` | Textes de l'interface : `fr.ts` (français) et `en.ts` (anglais) |
 | `src/lib/` | Appels à la base (`api.ts`) et calculs de dates (`dates.ts`) |
 | `src-tauri/src/db.rs` | Base SQLite : migrations, sauvegarde au démarrage, données d'exemple |
 | `src-tauri/src/modele.rs` | Tâches, événements, priorités du jour, paramètres (avec validation) |
+| `src-tauri/src/objectifs.rs` | Objectifs hiérarchiques, étapes, calcul de la progression (V2) |
+| `src-tauri/src/habitudes.rs` | Habitudes, jours cochés, séries et taux de réussite (V2) |
+| `src-tauri/src/jours.rs` | Calculs sur les dates AAAA-MM-JJ (semaines, mois) |
 | `src-tauri/src/export.rs` | Export et import JSON |
 | `docs/` | Documentation du projet (`retours.md` : tes retours d'utilisation) |
 
@@ -54,7 +57,9 @@ Les chemins exacts sont aussi affichés dans Paramètres.
 ```powershell
 cd src-tauri; cargo test; cd ..
 ```
-Ils vérifient la base (migrations, redémarrages, sauvegardes, export puis import).
+Ils vérifient la base (migrations, redémarrages, sauvegardes, export puis import),
+les objectifs (hiérarchie, progression) et les habitudes (séries, taux de réussite).
+Ce qui reste à tester à la main : `docs/tester-la-v1.md` et `docs/tester-la-v2.md`.
 
 ## Disque C presque plein
 Si `npm install` affiche `ENOSPC`, le disque C est plein (caches npm et Cargo).

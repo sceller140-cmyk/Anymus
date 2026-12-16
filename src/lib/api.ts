@@ -23,6 +23,7 @@ export interface Tache {
   modifie_le: string;
   termine_le: string | null;
   demo: boolean;
+  objectif_id: number | null;
 }
 
 export interface SaisieTache {
@@ -32,6 +33,7 @@ export interface SaisieTache {
   echeance: string | null;
   categorie: string;
   statut: Statut;
+  objectif_id: number | null;
 }
 
 export interface Evenement {
@@ -79,6 +81,91 @@ export interface ResumeImport {
   taches: number;
   evenements: number;
   priorites: number;
+  objectifs: number;
+  habitudes: number;
+  validations: number;
+}
+
+// ----- V2 : objectifs -----
+
+export type Niveau = "long_terme" | "annuel" | "mensuel" | "hebdomadaire";
+export type StatutObjectif = "en_cours" | "en_pause" | "atteint" | "abandonne";
+export const NIVEAUX: Niveau[] = ["long_terme", "annuel", "mensuel", "hebdomadaire"];
+export const STATUTS_OBJECTIF: StatutObjectif[] = ["en_cours", "en_pause", "atteint", "abandonne"];
+
+export interface Etape {
+  id: number;
+  objectif_id: number;
+  titre: string;
+  faite: boolean;
+  position: number;
+}
+
+export interface Objectif {
+  id: number;
+  parent_id: number | null;
+  niveau: Niveau;
+  titre: string;
+  description: string;
+  date_debut: string | null;
+  date_fin: string | null;
+  statut: StatutObjectif;
+  progression_manuelle: number | null;
+  important: boolean;
+  cree_le: string;
+  modifie_le: string;
+  // Calculés par la partie Rust :
+  etapes: Etape[];
+  progression: number;
+  progression_auto: number | null;
+  taches_liees: number;
+  taches_terminees: number;
+}
+
+export interface SaisieObjectif {
+  parent_id: number | null;
+  niveau: Niveau;
+  titre: string;
+  description: string;
+  date_debut: string | null;
+  date_fin: string | null;
+  statut: StatutObjectif;
+  progression_manuelle: number | null;
+  important: boolean;
+}
+
+// ----- V2 : habitudes -----
+
+export interface StatsHabitude {
+  unite: "jours" | "semaines";
+  serie_actuelle: number;
+  meilleure_serie: number;
+  faits_semaine: number;
+  attendus_semaine: number;
+  taux_semaine: number | null;
+  faits_mois: number;
+  attendus_mois: number;
+  taux_mois: number | null;
+  total: number;
+}
+
+export interface Habitude {
+  id: number;
+  nom: string;
+  objectif: string;
+  jours_par_semaine: number;
+  position: number;
+  depuis: string; // AAAA-MM-JJ
+  cree_le: string;
+  modifie_le: string;
+  validations: string[]; // dates AAAA-MM-JJ cochées
+  stats: StatsHabitude;
+}
+
+export interface SaisieHabitude {
+  nom: string;
+  objectif: string;
+  jours_par_semaine: number;
 }
 
 export type Parametres = Record<string, string>;
@@ -100,6 +187,20 @@ export const api = {
 
   priorites: (date: string) => invoke<PrioriteJour[]>("priorites_lister", { date }),
   definirPriorite: (priorite: PrioriteJour) => invoke<PrioriteJour>("priorite_definir", { priorite }),
+
+  objectifs: () => invoke<Objectif[]>("objectifs_lister"),
+  creerObjectif: (saisie: SaisieObjectif) => invoke<unknown>("objectif_creer", { saisie }),
+  modifierObjectif: (id: number, saisie: SaisieObjectif) => invoke<unknown>("objectif_modifier", { id, saisie }),
+  supprimerObjectif: (id: number) => invoke<void>("objectif_supprimer", { id }),
+  ajouterEtape: (objectifId: number, titre: string) => invoke<Etape>("etape_ajouter", { objectifId, titre }),
+  modifierEtape: (id: number, titre: string, faite: boolean) => invoke<Etape>("etape_modifier", { id, titre, faite }),
+  supprimerEtape: (id: number) => invoke<void>("etape_supprimer", { id }),
+
+  habitudes: (jour: string) => invoke<Habitude[]>("habitudes_lister", { jour }),
+  creerHabitude: (saisie: SaisieHabitude) => invoke<unknown>("habitude_creer", { saisie }),
+  modifierHabitude: (id: number, saisie: SaisieHabitude) => invoke<unknown>("habitude_modifier", { id, saisie }),
+  supprimerHabitude: (id: number) => invoke<void>("habitude_supprimer", { id }),
+  cocherHabitude: (id: number, date: string, faite: boolean) => invoke<void>("habitude_cocher", { id, date, faite }),
 
   parametres: () => invoke<Parametres>("parametres_lire"),
   definirParametre: (cle: string, valeur: string) => invoke<void>("parametre_definir", { cle, valeur }),

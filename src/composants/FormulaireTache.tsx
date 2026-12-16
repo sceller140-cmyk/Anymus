@@ -1,18 +1,29 @@
 // Formulaire de création / modification d'une tâche (dans une modale).
 import { useState, type FormEvent } from "react";
 import { useApp } from "../contexte";
-import { api, PRIORITES, STATUTS, type SaisieTache, type Statut, type Tache } from "../lib/api";
+import { api, PRIORITES, STATUTS, type Objectif, type SaisieTache, type Statut, type Tache } from "../lib/api";
 import { Modale } from "./Modale";
 
 interface Props {
   tache?: Tache; // absente = nouvelle tâche
   statutInitial?: Statut;
   categories: string[];
+  /** Objectifs proposés pour le lien (V2). */
+  objectifs?: Objectif[];
+  objectifInitial?: number;
   onFermer: () => void;
   onEnregistre: (t: Tache) => void;
 }
 
-export function FormulaireTache({ tache, statutInitial = "a_faire", categories, onFermer, onEnregistre }: Props) {
+export function FormulaireTache({
+  tache,
+  statutInitial = "a_faire",
+  categories,
+  objectifs = [],
+  objectifInitial,
+  onFermer,
+  onEnregistre,
+}: Props) {
   const { t, messageErreur } = useApp();
   const [saisie, setSaisie] = useState<SaisieTache>(() => ({
     titre: tache?.titre ?? "",
@@ -21,7 +32,12 @@ export function FormulaireTache({ tache, statutInitial = "a_faire", categories, 
     echeance: tache?.echeance ?? null,
     categorie: tache?.categorie ?? "",
     statut: tache?.statut ?? statutInitial,
+    objectif_id: tache ? tache.objectif_id : (objectifInitial ?? null),
   }));
+  // Objectifs proposés : ceux en cours ou en pause, plus celui déjà lié s'il est terminé.
+  const choix = objectifs.filter(
+    (o) => o.statut === "en_cours" || o.statut === "en_pause" || o.id === saisie.objectif_id,
+  );
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
 
@@ -117,6 +133,24 @@ export function FormulaireTache({ tache, statutInitial = "a_faire", categories, 
               </datalist>
             </label>
           </div>
+          {choix.length > 0 && (
+            <label className="champ">
+              <span>
+                {c.objectif} <em>({t.commun.facultatif})</em>
+              </span>
+              <select
+                value={saisie.objectif_id ?? ""}
+                onChange={(e) => maj("objectif_id", e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">{t.taches.aucunObjectif}</option>
+                {choix.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {t.objectifs.niveaux[o.niveau]} · {o.titre}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {erreur && (
             <p className="message-erreur" role="alert">
               {erreur}

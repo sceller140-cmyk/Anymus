@@ -26,8 +26,6 @@ export const PAGES_PRINCIPALES: Page[] = [
 
 /** Modules pas encore disponibles et version prévue. */
 export const PAGES_A_VENIR: Partial<Record<Page, string>> = {
-  objectifs: "V2",
-  habitudes: "V2",
   focus: "V3",
   budget: "V4",
   statistiques: "V5",

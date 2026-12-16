@@ -3,9 +3,14 @@
 
 mod db;
 mod export;
+mod habitudes;
+mod jours;
 mod modele;
+mod objectifs;
 
 use db::Chemins;
+use habitudes::{Habitude, HabitudeSuivie, SaisieHabitude};
+use objectifs::{Etape, Objectif, ObjectifDetaille, SaisieObjectif};
 use modele::{Evenement, Priorite, ResumeDemo, SaisieEvenement, SaisieTache, Tache};
 use rusqlite::Connection;
 use serde::Serialize;
@@ -111,6 +116,75 @@ fn priorite_definir(etat: State<Etat>, priorite: Priorite) -> Res<Priorite> {
     avec(&etat, |c| modele::definir_priorite(c, &priorite))
 }
 
+// ----- Objectifs (V2) -----
+
+#[tauri::command]
+fn objectifs_lister(etat: State<Etat>) -> Res<Vec<ObjectifDetaille>> {
+    avec(&etat, |c| objectifs::lister_objectifs(c))
+}
+
+#[tauri::command]
+fn objectif_creer(etat: State<Etat>, saisie: SaisieObjectif) -> Res<Objectif> {
+    avec(&etat, |c| objectifs::creer_objectif(c, &saisie))
+}
+
+#[tauri::command]
+fn objectif_modifier(etat: State<Etat>, id: i64, saisie: SaisieObjectif) -> Res<Objectif> {
+    avec(&etat, |c| objectifs::modifier_objectif(c, id, &saisie))
+}
+
+#[tauri::command]
+fn objectif_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
+    avec(&etat, |c| objectifs::supprimer_objectif(c, id))
+}
+
+#[tauri::command]
+fn etape_ajouter(etat: State<Etat>, objectif_id: i64, titre: String) -> Res<Etape> {
+    avec(&etat, |c| objectifs::ajouter_etape(c, objectif_id, &titre))
+}
+
+#[tauri::command]
+fn etape_modifier(etat: State<Etat>, id: i64, titre: String, faite: bool) -> Res<Etape> {
+    avec(&etat, |c| objectifs::modifier_etape(c, id, &titre, faite))
+}
+
+#[tauri::command]
+fn etape_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
+    avec(&etat, |c| objectifs::supprimer_etape(c, id))
+}
+
+// ----- Habitudes (V2) -----
+
+#[tauri::command]
+fn habitudes_lister(etat: State<Etat>, jour: String) -> Res<Vec<HabitudeSuivie>> {
+    avec(&etat, |c| habitudes::lister_habitudes(c, &jour))
+}
+
+#[tauri::command]
+fn habitude_creer(etat: State<Etat>, saisie: SaisieHabitude) -> Res<Habitude> {
+    avec(&etat, |c| habitudes::creer_habitude(c, &saisie))
+}
+
+#[tauri::command]
+fn habitude_modifier(etat: State<Etat>, id: i64, saisie: SaisieHabitude) -> Res<Habitude> {
+    avec(&etat, |c| habitudes::modifier_habitude(c, id, &saisie))
+}
+
+#[tauri::command]
+fn habitude_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
+    avec(&etat, |c| habitudes::supprimer_habitude(c, id))
+}
+
+/// Coche (`faite = true`) ou décoche une habitude pour une date ; jamais dans le futur
+/// (« aujourd'hui » est calculé ici, en heure du Cameroun).
+#[tauri::command]
+fn habitude_cocher(etat: State<Etat>, id: i64, date: String, faite: bool) -> Res<()> {
+    avec(&etat, |c| {
+        let aujourdhui = jours::aujourdhui(c)?;
+        habitudes::cocher(c, id, &date, faite, &aujourdhui)
+    })
+}
+
 // ----- Paramètres et exemples -----
 
 #[tauri::command]
@@ -183,6 +257,18 @@ pub fn run() {
             evenement_supprimer,
             priorites_lister,
             priorite_definir,
+            objectifs_lister,
+            objectif_creer,
+            objectif_modifier,
+            objectif_supprimer,
+            etape_ajouter,
+            etape_modifier,
+            etape_supprimer,
+            habitudes_lister,
+            habitude_creer,
+            habitude_modifier,
+            habitude_supprimer,
+            habitude_cocher,
             parametres_lire,
             parametre_definir,
             demo_compter,

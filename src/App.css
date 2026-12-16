@@ -1122,6 +1122,458 @@ blockquote {
   opacity: 0.8;
 }
 
+
+/* ---------- Commun V2 ---------- */
+
+.grille-accueil .habitudes-du-jour,
+.grille-accueil .objectifs-importants {
+  grid-column: span 3;
+}
+
+.etat-vide {
+  max-width: 560px;
+  margin: 3rem auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.9rem;
+  padding: 2.5rem 2rem;
+}
+
+.etat-vide > svg {
+  color: var(--accent);
+}
+
+.etiquette-niveau {
+  background: var(--accent-doux);
+  color: var(--accent);
+}
+
+.etiquette-important {
+  background: transparent;
+  color: var(--attention);
+  border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent);
+}
+
+.etiquette-objectif {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--accent);
+}
+
+.statut-atteint {
+  color: var(--succes);
+}
+
+.statut-abandonne,
+.statut-en_pause {
+  color: var(--attention);
+}
+
+.case-ronde.cochee {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #111;
+}
+
+.liste-simple li.terminee .ligne-titre {
+  text-decoration: line-through;
+  color: var(--texte-doux);
+}
+
+.pourcent {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.petit {
+  font-size: 0.85rem;
+}
+
+.aide-formulaire {
+  margin-top: -0.4rem;
+}
+
+.groupe-progression {
+  border: 1px solid var(--bordure);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem 0.8rem;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.groupe-progression legend {
+  color: var(--texte-doux);
+  font-size: 0.85rem;
+  padding: 0 0.3rem;
+}
+
+.groupe-progression .aide {
+  margin-top: 0;
+}
+
+.curseur-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.curseur-ligne input[type="range"] {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
+.liste-objectifs-accueil {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.liste-objectifs-accueil .barre-progression {
+  margin: 0.35rem 0 0.1rem;
+}
+
+/* ---------- Objectifs ---------- */
+
+.arbre-objectifs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.branche {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.carte-objectif {
+  padding: 0.9rem 1.1rem;
+  border-left: 3px solid var(--accent);
+}
+
+.carte-objectif.niveau-annuel {
+  border-left-color: color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.carte-objectif.niveau-mensuel {
+  border-left-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+.carte-objectif.niveau-hebdomadaire {
+  border-left-color: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+.carte-objectif.inactif {
+  opacity: 0.65;
+}
+
+.objectif-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.chevron {
+  display: inline-flex;
+  transition: transform 0.15s;
+}
+
+.chevron.ouvert {
+  transform: rotate(90deg);
+}
+
+.objectif-principal {
+  flex: 1;
+  min-width: 0;
+}
+
+.objectif-titre-ligne {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.objectif-titre {
+  border: 0;
+  background: none;
+  padding: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.objectif-meta {
+  font-size: 0.82rem;
+  margin-top: 0.15rem;
+}
+
+.objectif-progression {
+  width: 210px;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.objectif-progression .barre-progression {
+  flex: 1;
+  margin: 0;
+}
+
+.objectif-progression .pourcent {
+  min-width: 3.2rem;
+  text-align: right;
+}
+
+.objectif-actions {
+  display: flex;
+  gap: 0.1rem;
+}
+
+.objectif-detail {
+  margin-top: 0.9rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--bordure);
+}
+
+.objectif-description {
+  white-space: pre-wrap;
+  margin-bottom: 0.9rem;
+}
+
+.objectif-colonnes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.objectif-colonnes h3,
+.detail-habitude h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--texte-doux);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.liste-etapes {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.5rem;
+}
+
+.liste-etapes li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.liste-etapes input[type="checkbox"] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+
+.liste-etapes li.faite .champ-discret {
+  text-decoration: line-through;
+  color: var(--texte-doux);
+}
+
+.ajout-etape {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.ajout-etape input {
+  flex: 1;
+}
+
+/* ---------- Habitudes ---------- */
+
+.tableau-habitudes {
+  padding: 0.4rem 0.9rem;
+}
+
+.ligne-habitude {
+  display: grid;
+  grid-template-columns: minmax(200px, 1fr) repeat(7, 46px) 110px 80px 80px 72px;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0;
+}
+
+.bloc-habitude {
+  border-top: 1px solid var(--bordure);
+}
+
+.entete-habitudes {
+  font-size: 0.78rem;
+  color: var(--texte-doux);
+  text-align: center;
+}
+
+.jour-entete {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.jour-entete.aujourdhui {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.habitude-nom {
+  border: 0;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.habitude-nom small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.case-habitude {
+  justify-self: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--bordure);
+  background: var(--surface-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #111;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.case-habitude:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.case-habitude.aujourdhui {
+  border-color: var(--accent);
+}
+
+.case-habitude.faite {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.case-habitude:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat small {
+  font-size: 0.72rem;
+}
+
+.habitude-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.detail-habitude {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2rem;
+  padding: 0.4rem 0 1.1rem;
+}
+
+.grille-regularite {
+  display: flex;
+  gap: 4px;
+}
+
+.colonne-regularite {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.point-regularite {
+  width: 15px;
+  height: 15px;
+  padding: 0;
+  border-radius: 4px;
+  border: 1px solid var(--bordure);
+  background: var(--surface-3);
+  cursor: pointer;
+}
+
+.point-regularite.avant {
+  opacity: 0.45;
+}
+
+.point-regularite.fait {
+  background: var(--accent);
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+.point-regularite.aujourdhui {
+  outline: 1px solid var(--texte);
+  outline-offset: 1px;
+}
+
+.point-regularite.futur {
+  visibility: hidden;
+}
+
+.historique-habitude {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-width: 340px;
+}
+
+.historique-habitude li {
+  display: grid;
+  grid-template-columns: 70px 1fr 40px;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.barre-progression.mini {
+  height: 6px;
+  margin: 0.35rem 0;
+}
+
+.chiffres-habitude {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+}
+
 /* ---------- Écrans plus étroits ---------- */
 
 @media (max-width: 1150px) {
@@ -1130,5 +1582,12 @@ blockquote {
   }
   .page {
     padding: 1.5rem;
+  }
+  .objectif-colonnes,
+  .detail-habitude {
+    grid-template-columns: 1fr;
+  }
+  .ligne-habitude {
+    grid-template-columns: minmax(150px, 1fr) repeat(7, 38px) 90px 64px 64px 64px;
   }
 }
