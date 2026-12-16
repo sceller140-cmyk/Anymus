@@ -19,6 +19,41 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
+/// Windows : la barre des tâches affiche la « grande » icône de la fenêtre. Tauri ne pose que la
+/// petite ; sans la grande, Windows reprend l'icône du programme gardée dans son cache, qui peut
+/// rester l'ancienne après un changement de logo. On pose donc la grande icône nous-mêmes, en la
+/// lisant dans les ressources du programme (identifiant 32512, mis par tauri-build).
+#[cfg(windows)]
+mod icone_windows {
+    use std::ffi::c_void;
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn LoadImageW(inst: *mut c_void, nom: *const u16, genre: u32, cx: i32, cy: i32, options: u32) -> *mut c_void;
+        fn SendMessageW(hwnd: isize, msg: u32, wparam: usize, lparam: isize) -> isize;
+    }
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetModuleHandleW(nom: *const u16) -> *mut c_void;
+    }
+
+    const IMAGE_ICON: u32 = 1;
+    const LR_DEFAULTSIZE: u32 = 0x40;
+    const WM_SETICON: u32 = 0x80;
+    const ICON_BIG: usize = 1;
+    const ID_ICONE: usize = 32512;
+
+    pub fn poser_grande_icone(hwnd: isize) {
+        unsafe {
+            let module = GetModuleHandleW(std::ptr::null());
+            let icone = LoadImageW(module, ID_ICONE as *const u16, IMAGE_ICON, 0, 0, LR_DEFAULTSIZE);
+            if !icone.is_null() {
+                SendMessageW(hwnd, WM_SETICON, ICON_BIG, icone as isize);
+            }
+        }
+    }
+}
+
 /// État partagé : la connexion à la base et les chemins.
 struct Etat {
     conn: Mutex<Connection>,
@@ -242,6 +277,12 @@ pub fn run() {
                 conn: Mutex::new(conn),
                 chemins,
             });
+            #[cfg(windows)]
+            if let Some(fenetre) = app.get_webview_window("main") {
+                if let Ok(hwnd) = fenetre.hwnd() {
+                    icone_windows::poser_grande_icone(hwnd.0 as isize);
+                }
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
