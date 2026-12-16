@@ -1,61 +1,49 @@
-import { useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
+// Structure de l'application : barre latérale fixe + page choisie.
+import { useState } from "react";
 import "./App.css";
+import { FournisseurApp, useApp } from "./contexte";
+import { BarreLaterale, PAGES_A_VENIR, type Page } from "./composants/BarreLaterale";
+import { Accueil } from "./pages/Accueil";
+import { Taches } from "./pages/Taches";
+import { Agenda } from "./pages/Agenda";
+import { Parametres } from "./pages/Parametres";
+import { BientotDisponible } from "./pages/BientotDisponible";
 
-// Fuseau horaire de référence d'Anymus (UTC+1, sans heure d'été).
-const FUSEAU = "Africa/Douala";
+function Coquille() {
+  const { pret, t, notifications } = useApp();
+  const [page, setPage] = useState<Page>("accueil");
 
-function formaterDate(d: Date): string {
-  return d.toLocaleDateString("fr-FR", {
-    timeZone: FUSEAU,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
+  if (!pret) return <p className="vide">{t.commun.chargement}</p>;
 
-function formaterHeure(d: Date): string {
-  return d.toLocaleTimeString("fr-FR", {
-    timeZone: FUSEAU,
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
-
-// Écran du socle (étape 0) : vérifie que la fenêtre, React et Rust fonctionnent.
-// Les vrais modules arrivent à partir de la V1.
-function App() {
-  const [maintenant, setMaintenant] = useState(() => new Date());
-  const [version, setVersion] = useState<string | null>(null);
-  const [erreur, setErreur] = useState<string | null>(null);
-
-  useEffect(() => {
-    const id = setInterval(() => setMaintenant(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    invoke<string>("app_version")
-      .then(setVersion)
-      .catch((e) => setErreur(String(e)));
-  }, []);
+  const version = PAGES_A_VENIR[page];
+  let contenu;
+  if (version) contenu = <BientotDisponible page={page} version={version} />;
+  else if (page === "taches") contenu = <Taches />;
+  else if (page === "agenda") contenu = <Agenda />;
+  else if (page === "parametres") contenu = <Parametres />;
+  else contenu = <Accueil onNaviguer={setPage} />;
 
   return (
-    <main className="socle">
-      <p className="date">{formaterDate(maintenant)}</p>
-      <p className="heure">{formaterHeure(maintenant)}</p>
-      <h1>Anymus</h1>
-      <p className="sous-titre">Ton centre de pilotage personnel.</p>
-      <p className="etat">
-        {erreur
-          ? `Liaison avec Rust impossible : ${erreur}`
-          : version
-            ? `Socle prêt · version ${version}`
-            : "Démarrage…"}
-      </p>
-    </main>
+    <div className="app">
+      <BarreLaterale page={page} onChoisir={setPage} />
+      <main className="contenu" key={page}>
+        {contenu}
+      </main>
+      <div className="notifications" aria-live="polite">
+        {notifications.map((n) => (
+          <div key={n.id} className={`notification ${n.type}`}>
+            {n.texte}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <FournisseurApp>
+      <Coquille />
+    </FournisseurApp>
+  );
+}

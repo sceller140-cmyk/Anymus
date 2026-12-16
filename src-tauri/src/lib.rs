@@ -1,14 +1,196 @@
-/// Version de l'application, lue depuis Cargo.toml.
-/// Sert à vérifier que l'interface communique bien avec la partie Rust.
+//! Partie native d'Anymus : ouvre la base SQLite au démarrage et expose
+//! des commandes que l'interface (React) appelle avec `invoke`.
+
+mod db;
+mod export;
+mod modele;
+
+use db::Chemins;
+use modele::{Evenement, Priorite, ResumeDemo, SaisieEvenement, SaisieTache, Tache};
+use rusqlite::Connection;
+use serde::Serialize;
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use tauri::{Manager, State};
+
+/// État partagé : la connexion à la base et les chemins.
+struct Etat {
+    conn: Mutex<Connection>,
+    chemins: Chemins,
+}
+
+type Res<T> = Result<T, String>;
+
+fn avec<T>(etat: &State<Etat>, f: impl FnOnce(&mut Connection) -> Res<T>) -> Res<T> {
+    let mut conn = etat.conn.lock().map_err(|_| "base_verrouillee".to_string())?;
+    f(&mut conn)
+}
+
+#[derive(Serialize)]
+struct InfosApp {
+    version: String,
+    dossier_donnees: String,
+    dossier_sauvegardes: String,
+    sauvegardes: Vec<String>,
+}
+
 #[tauri::command]
-fn app_version() -> String {
-    env!("CARGO_PKG_VERSION").to_string()
+fn infos_app(etat: State<Etat>) -> InfosApp {
+    InfosApp {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        dossier_donnees: etat
+            .chemins
+            .base
+            .parent()
+            .map(|p| p.to_string_lossy().to_string())
+            .unwrap_or_default(),
+        dossier_sauvegardes: etat.chemins.sauvegardes.to_string_lossy().to_string(),
+        sauvegardes: db::lister_sauvegardes(&etat.chemins.sauvegardes),
+    }
+}
+
+// ----- Tâches -----
+
+#[tauri::command]
+fn taches_lister(etat: State<Etat>) -> Res<Vec<Tache>> {
+    avec(&etat, |c| modele::lister_taches(c))
+}
+
+#[tauri::command]
+fn tache_creer(etat: State<Etat>, saisie: SaisieTache) -> Res<Tache> {
+    avec(&etat, |c| modele::creer_tache(c, &saisie))
+}
+
+#[tauri::command]
+fn tache_modifier(etat: State<Etat>, id: i64, saisie: SaisieTache) -> Res<Tache> {
+    avec(&etat, |c| modele::modifier_tache(c, id, &saisie))
+}
+
+#[tauri::command]
+fn tache_deplacer(etat: State<Etat>, id: i64, statut: String) -> Res<Tache> {
+    avec(&etat, |c| modele::deplacer_tache(c, id, &statut))
+}
+
+#[tauri::command]
+fn tache_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
+    avec(&etat, |c| modele::supprimer_tache(c, id))
+}
+
+// ----- Événements -----
+
+#[tauri::command]
+fn evenements_lister(etat: State<Etat>) -> Res<Vec<Evenement>> {
+    avec(&etat, |c| modele::lister_evenements(c))
+}
+
+#[tauri::command]
+fn evenement_creer(etat: State<Etat>, saisie: SaisieEvenement) -> Res<Evenement> {
+    avec(&etat, |c| modele::creer_evenement(c, &saisie))
+}
+
+#[tauri::command]
+fn evenement_modifier(etat: State<Etat>, id: i64, saisie: SaisieEvenement) -> Res<Evenement> {
+    avec(&etat, |c| modele::modifier_evenement(c, id, &saisie))
+}
+
+#[tauri::command]
+fn evenement_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
+    avec(&etat, |c| modele::supprimer_evenement(c, id))
+}
+
+// ----- Priorités du jour -----
+
+#[tauri::command]
+fn priorites_lister(etat: State<Etat>, date: String) -> Res<Vec<Priorite>> {
+    avec(&etat, |c| modele::lister_priorites(c, &date))
+}
+
+#[tauri::command]
+fn priorite_definir(etat: State<Etat>, priorite: Priorite) -> Res<Priorite> {
+    avec(&etat, |c| modele::definir_priorite(c, &priorite))
+}
+
+// ----- Paramètres et exemples -----
+
+#[tauri::command]
+fn parametres_lire(etat: State<Etat>) -> Res<BTreeMap<String, String>> {
+    avec(&etat, |c| modele::lire_parametres(c))
+}
+
+#[tauri::command]
+fn parametre_definir(etat: State<Etat>, cle: String, valeur: String) -> Res<()> {
+    avec(&etat, |c| modele::definir_parametre(c, &cle, &valeur))
+}
+
+#[tauri::command]
+fn demo_compter(etat: State<Etat>) -> Res<ResumeDemo> {
+    avec(&etat, |c| modele::compter_demo(c))
+}
+
+#[tauri::command]
+fn demo_effacer(etat: State<Etat>) -> Res<()> {
+    avec(&etat, |c| modele::effacer_demo(c))
+}
+
+// ----- Export / import -----
+
+#[tauri::command]
+fn export_ecrire(etat: State<Etat>, chemin: String) -> Res<()> {
+    avec(&etat, |c| export::exporter_vers(c, &PathBuf::from(&chemin)))
+}
+
+#[tauri::command]
+fn import_apercu(chemin: String) -> Res<export::ResumeImport> {
+    export::lire_sauvegarde(&PathBuf::from(&chemin)).map(|s| export::resumer(&s))
+}
+
+/// Remplace les données par celles du fichier, après une sauvegarde « avant-import ».
+#[tauri::command]
+fn import_appliquer(etat: State<Etat>, chemin: String) -> Res<()> {
+    let s = export::lire_sauvegarde(&PathBuf::from(&chemin))?;
+    let dossier = etat.chemins.sauvegardes.clone();
+    avec(&etat, |c| {
+        db::sauvegarder(c, &dossier, Some("avant-import"))?;
+        export::importer(c, &s)
+    })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![app_version])
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dossier = app.path().app_data_dir()?;
+            let chemins = Chemins::depuis_dossier(&dossier);
+            let (conn, _) = db::ouvrir_au_demarrage(&chemins)?;
+            app.manage(Etat {
+                conn: Mutex::new(conn),
+                chemins,
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            infos_app,
+            taches_lister,
+            tache_creer,
+            tache_modifier,
+            tache_deplacer,
+            tache_supprimer,
+            evenements_lister,
+            evenement_creer,
+            evenement_modifier,
+            evenement_supprimer,
+            priorites_lister,
+            priorite_definir,
+            parametres_lire,
+            parametre_definir,
+            demo_compter,
+            demo_effacer,
+            export_ecrire,
+            import_apercu,
+            import_appliquer,
+        ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Anymus");
 }

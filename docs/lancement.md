@@ -30,7 +30,31 @@ L'installateur se trouve ensuite dans `src-tauri/target/release/bundle/`.
 | `src-tauri/tauri.conf.json` | Nom, fenêtre, identifiant de l'app |
 | `src-tauri/capabilities/` | Permissions accordées à l'interface |
 | `src-tauri/icons/` | Icônes (provisoires, celles de Tauri) |
-| `docs/` | Documentation du projet |
+| `src/pages/` | Écrans : Accueil, Tâches, Agenda, Paramètres, modules à venir |
+| `src/composants/` | Éléments réutilisables (barre latérale, modales, formulaires, icônes) |
+| `src/i18n/` | Textes de l'interface : `fr.ts` (français) et `en.ts` (anglais) |
+| `src/lib/` | Appels à la base (`api.ts`) et calculs de dates (`dates.ts`) |
+| `src-tauri/src/db.rs` | Base SQLite : migrations, sauvegarde au démarrage, données d'exemple |
+| `src-tauri/src/modele.rs` | Tâches, événements, priorités du jour, paramètres (avec validation) |
+| `src-tauri/src/export.rs` | Export et import JSON |
+| `docs/` | Documentation du projet (`retours.md` : tes retours d'utilisation) |
+
+## Où sont mes données ?
+Hors du dossier du projet (donc jamais envoyées sur GitHub) :
+
+- Base : `%APPDATA%\com.anymus.app\anymus.db`
+- Sauvegardes automatiques : `%APPDATA%\com.anymus.app\sauvegardes\`
+  (une copie datée à chaque démarrage, les 7 dernières sont gardées ; une copie
+  « avant-import » est aussi faite avant chaque import JSON).
+
+Pour ouvrir ce dossier : touche Windows + R, taper `%APPDATA%\com.anymus.app`, Entrée.
+Les chemins exacts sont aussi affichés dans Paramètres.
+
+## Lancer les tests automatiques
+```powershell
+cd src-tauri; cargo test; cd ..
+```
+Ils vérifient la base (migrations, redémarrages, sauvegardes, export puis import).
 
 ## Disque C presque plein
 Si `npm install` affiche `ENOSPC`, le disque C est plein (caches npm et Cargo).
