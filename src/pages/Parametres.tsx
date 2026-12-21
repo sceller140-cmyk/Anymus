@@ -5,9 +5,11 @@ import { COULEURS_ACCENT, accentValide, useApp } from "../contexte";
 import { ACCENTS, api, type InfosApp, type ResumeDemo, type ResumeImport } from "../lib/api";
 import { formaterInstant, horodatageFichier } from "../lib/dates";
 import { Confirmation } from "../composants/Modale";
+import { useDonnees } from "../magasin";
 
 export function Parametres() {
   const { t, parametres, definirParametre, rechargerParametres, messageErreur, notifier } = useApp();
+  const { recharger, abandonnerSuppressions } = useDonnees();
   const [infos, setInfos] = useState<InfosApp | null>(null);
   const [demo, setDemo] = useState<ResumeDemo | null>(null);
   const [prenom, setPrenom] = useState(parametres.prenom ?? "");
@@ -36,7 +38,7 @@ export function Parametres() {
     setConfirmerDemo(false);
     try {
       await api.demoEffacer();
-      await rechargerParametres();
+      await Promise.all([rechargerParametres(), recharger()]);
       await charger();
       notifier(t.parametres.exemplesEffaces);
     } catch (e) {
@@ -77,9 +79,10 @@ export function Parametres() {
     if (!importEnAttente) return;
     const { chemin } = importEnAttente;
     setImportEnAttente(null);
+    abandonnerSuppressions();
     try {
       await api.importAppliquer(chemin);
-      await rechargerParametres();
+      await Promise.all([rechargerParametres(), recharger()]);
       await charger();
       notifier(t.parametres.importReussi);
     } catch (e) {

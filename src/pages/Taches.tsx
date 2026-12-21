@@ -1,10 +1,10 @@
 // Tâches : Kanban à trois colonnes, recherche, filtres, tri, glisser-déposer.
-import { useCallback, useEffect, useMemo, useState, type DragEvent } from "react";
+import { useMemo, useState, type DragEvent } from "react";
 import { useApp } from "../contexte";
-import { api, PRIORITES, STATUTS, type Objectif, type Priorite, type Statut, type Tache } from "../lib/api";
-import { aujourdhui, formaterDateCourte } from "../lib/dates";
+import { PRIORITES, STATUTS, type Objectif, type Priorite, type Statut, type Tache } from "../lib/api";
+import { formaterDateCourte } from "../lib/dates";
+import { useDonnees } from "../magasin";
 import { FormulaireTache } from "../composants/FormulaireTache";
-import { Confirmation } from "../composants/Modale";
 import { Icone } from "../composants/Icone";
 
 type Tri = "manuel" | "echeance" | "priorite";
@@ -15,41 +15,24 @@ export function estEnRetard(t: Tache, jour: string): boolean {
 }
 
 export function Taches() {
-  const { t, messageErreur, notifier } = useApp();
-  const [taches, setTaches] = useState<Tache[] | null>(null);
-  const [objectifs, setObjectifs] = useState<Objectif[]>([]);
+  const { t } = useApp();
+  const { taches, objectifs, jour, deplacerTache, tacheEnregistree, supprimer } = useDonnees();
   const [recherche, setRecherche] = useState("");
   const [filtrePriorite, setFiltrePriorite] = useState<Priorite | "">("");
   const [filtreCategorie, setFiltreCategorie] = useState("");
   const [retardSeulement, setRetardSeulement] = useState(false);
   const [tri, setTri] = useState<Tri>("manuel");
   const [edition, setEdition] = useState<{ tache?: Tache; statut?: Statut } | null>(null);
-  const [aSupprimer, setASupprimer] = useState<Tache | null>(null);
   const [survol, setSurvol] = useState<Statut | null>(null);
-  const jour = aujourdhui();
-
-  const charger = useCallback(async () => {
-    try {
-      const [ta, ob] = await Promise.all([api.taches(), api.objectifs()]);
-      setTaches(ta);
-      setObjectifs(ob);
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }, [messageErreur, notifier]);
-
-  useEffect(() => {
-    charger();
-  }, [charger]);
 
   const categories = useMemo(
-    () => [...new Set((taches ?? []).map((x) => x.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    () => [...new Set(taches.map((x) => x.categorie).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
     [taches],
   );
 
   const filtrees = useMemo(() => {
     const q = recherche.trim().toLocaleLowerCase();
-    return (taches ?? []).filter(
+    return taches.filter(
       (x) =>
         (!q || `${x.titre} ${x.description} ${x.categorie}`.toLocaleLowerCase().includes(q)) &&
         (!filtrePriorite || x.priorite === filtrePriorite) &&
@@ -70,35 +53,17 @@ export function Taches() {
 
   const filtresActifs = !!(recherche || filtrePriorite || filtreCategorie || retardSeulement);
 
-  async function deplacer(tache: Tache, statut: Statut) {
-    if (tache.statut === statut) return;
-    try {
-      const maj = await api.deplacerTache(tache.id, statut);
-      setTaches((l) => (l ?? []).map((x) => (x.id === maj.id ? maj : x)));
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }
-
-  async function supprimer(tache: Tache) {
-    setASupprimer(null);
-    try {
-      await api.supprimerTache(tache.id);
-      setTaches((l) => (l ?? []).filter((x) => x.id !== tache.id));
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
+  function deplacer(tache: Tache, statut: Statut) {
+    if (tache.statut !== statut) deplacerTache(tache, statut);
   }
 
   function deposer(e: DragEvent, statut: Statut) {
     e.preventDefault();
     setSurvol(null);
     const id = Number(e.dataTransfer.getData("text/plain"));
-    const tache = taches?.find((x) => x.id === id);
+    const tache = taches.find((x) => x.id === id);
     if (tache) deplacer(tache, statut);
   }
-
-  if (!taches) return <p className="vide">{t.commun.chargement}</p>;
 
   return (
     <div className="page">
@@ -204,7 +169,7 @@ export function Taches() {
                     suivant={STATUTS[i + 1]}
                     onOuvrir={() => setEdition({ tache: x })}
                     onDeplacer={(s) => deplacer(x, s)}
-                    onSupprimer={() => setASupprimer(x)}
+                    onSupprimer={() => supprimer("tache", x.id, x.titre)}
                   />
                 ))}
               </div>
@@ -222,24 +187,11 @@ export function Taches() {
           onFermer={() => setEdition(null)}
           onEnregistre={(maj) => {
             setEdition(null);
-            setTaches((l) => {
-              const liste = l ?? [];
-              return liste.some((x) => x.id === maj.id) ? liste.map((x) => (x.id === maj.id ? maj : x)) : [...liste, maj];
-            });
+            tacheEnregistree(maj);
           }}
         />
       )}
 
-      {aSupprimer && (
-        <Confirmation
-          titre={t.commun.supprimer}
-          message={<p>{t.taches.confirmerSuppression(aSupprimer.titre)}</p>}
-          libelleConfirmer={t.commun.supprimer}
-          danger
-          onAnnuler={() => setASupprimer(null)}
-          onConfirmer={() => supprimer(aSupprimer)}
-        />
-      )}
     </div>
   );
 }

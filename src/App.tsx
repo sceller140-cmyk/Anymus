@@ -5,6 +5,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import "./styles/variables.css";
 import "./App.css";
 import { FournisseurApp, useApp } from "./contexte";
+import { FournisseurDonnees, useDonnees } from "./magasin";
+import { BarresAnnuler } from "./composants/BarresAnnuler";
+import { Silhouettes } from "./composants/Silhouettes";
 import { Rail } from "./composants/Rail";
 import { Onglets } from "./composants/Onglets";
 import {
@@ -41,6 +44,7 @@ function dansUnChamp(cible: EventTarget | null): boolean {
 
 function Coquille() {
   const { pret, t, notifications } = useApp();
+  const { charge } = useDonnees();
   const [etat, setEtat] = useState<Etat>({ vue: "jour", semaine: "taches", cap: "objectifs" });
   const contenu = useRef<HTMLElement>(null);
   const vueActuelle = useRef(etat.vue);
@@ -72,11 +76,10 @@ function Coquille() {
     return () => window.removeEventListener("keydown", surTouche);
   }, [aller]);
 
-  if (!pret) return <p className="vide">{t.commun.chargement}</p>;
-
   const n = t.navigation;
   let vue;
-  switch (etat.vue) {
+  if (!pret || !charge) vue = <Silhouettes />;
+  else switch (etat.vue) {
     case "semaine":
       vue = (
         <>
@@ -127,6 +130,7 @@ function Coquille() {
       <main className="contenu" ref={contenu}>
         {vue}
       </main>
+      <BarresAnnuler />
       <div className="notifications" aria-live="polite">
         {notifications.map((x) => (
           <div key={x.id} className={`notification ${x.type}`}>
@@ -141,7 +145,9 @@ function Coquille() {
 export default function App() {
   return (
     <FournisseurApp>
-      <Coquille />
+      <FournisseurDonnees>
+        <Coquille />
+      </FournisseurDonnees>
     </FournisseurApp>
   );
 }

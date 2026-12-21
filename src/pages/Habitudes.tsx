@@ -1,57 +1,20 @@
 // Habitudes (V2) : suivi quotidien sur une semaine, séries, taux de réussite, calendrier de régularité, historique.
 // Les jours sont des dates locales AAAA-MM-JJ (heure du Cameroun) ; les calculs de séries et de taux
 // sont faits côté Rust (src-tauri/src/habitudes.rs).
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useApp } from "../contexte";
-import { api, type Habitude } from "../lib/api";
-import { ajouterJours, aujourdhui, debutSemaine, formaterDateCourte, formaterJour } from "../lib/dates";
+import { type Habitude } from "../lib/api";
+import { useDonnees } from "../magasin";
+import { ajouterJours, debutSemaine, formaterDateCourte, formaterJour } from "../lib/dates";
 import { FormulaireHabitude } from "../composants/FormulaireHabitude";
-import { Confirmation } from "../composants/Modale";
 import { Icone } from "../composants/Icone";
 
 export function Habitudes() {
-  const { t, messageErreur, notifier } = useApp();
-  const jour = aujourdhui();
-  const [habitudes, setHabitudes] = useState<Habitude[] | null>(null);
+  const { t } = useApp();
+  const { habitudes, jour, cocherHabitude, recharger, supprimer } = useDonnees();
   const [lundi, setLundi] = useState(() => debutSemaine(jour));
   const [ouverts, setOuverts] = useState<Set<number>>(new Set());
   const [edition, setEdition] = useState<{ habitude?: Habitude } | null>(null);
-  const [aSupprimer, setASupprimer] = useState<Habitude | null>(null);
-
-  const charger = useCallback(async () => {
-    try {
-      setHabitudes(await api.habitudes(jour));
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }, [jour, messageErreur, notifier]);
-
-  useEffect(() => {
-    charger();
-  }, [charger]);
-
-  const cocher = useCallback(
-    async (h: Habitude, date: string) => {
-      const faite = !h.validations.includes(date);
-      // Affichage immédiat, puis rechargement des statistiques calculées.
-      setHabitudes((l) =>
-        (l ?? []).map((x) =>
-          x.id === h.id
-            ? { ...x, validations: faite ? [...x.validations, date].sort() : x.validations.filter((d) => d !== date) }
-            : x,
-        ),
-      );
-      try {
-        await api.cocherHabitude(h.id, date, faite);
-      } catch (e) {
-        notifier(messageErreur(e), "erreur");
-      }
-      charger();
-    },
-    [charger, messageErreur, notifier],
-  );
-
-  if (!habitudes) return <p className="vide">{t.commun.chargement}</p>;
 
   const h = t.habitudes;
   const semaine = Array.from({ length: 7 }, (_, i) => ajouterJours(lundi, i));
@@ -131,9 +94,9 @@ export function Habitudes() {
                     return n;
                   })
                 }
-                onCocher={(d) => cocher(x, d)}
+                onCocher={(d) => cocherHabitude(x, d)}
                 onModifier={() => setEdition({ habitude: x })}
-                onSupprimer={() => setASupprimer(x)}
+                onSupprimer={() => supprimer("habitude", x.id, x.nom)}
               />
             ))}
           </div>
@@ -147,30 +110,11 @@ export function Habitudes() {
           onFermer={() => setEdition(null)}
           onEnregistre={() => {
             setEdition(null);
-            charger();
+            recharger(["habitudes"]);
           }}
         />
       )}
 
-      {aSupprimer && (
-        <Confirmation
-          titre={t.commun.supprimer}
-          message={<p>{h.confirmerSuppression(aSupprimer.nom)}</p>}
-          libelleConfirmer={t.commun.supprimer}
-          danger
-          onAnnuler={() => setASupprimer(null)}
-          onConfirmer={async () => {
-            const x = aSupprimer;
-            setASupprimer(null);
-            try {
-              await api.supprimerHabitude(x.id);
-            } catch (e) {
-              notifier(messageErreur(e), "erreur");
-            }
-            charger();
-          }}
-        />
-      )}
     </div>
   );
 }

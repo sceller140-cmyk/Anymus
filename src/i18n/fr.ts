@@ -34,6 +34,15 @@ const fr = {
     vueAvecTouche: (vue: string, touche: number) => `${vue} (touche ${touche})`,
     moduleAVenir: (module: string, version: string) => `${module} : prévu pour la ${version}`,
   },
+  annuler: {
+    supprime: {
+      tache: "Tâche supprimée",
+      evenement: "Événement supprimé",
+      objectif: "Objectif supprimé",
+      etape: "Étape supprimée",
+      habitude: "Habitude supprimée",
+    },
+  },
   bientot: {
     titre: (module: string) => `${module} arrive bientôt`,
     texte: "Ce module n'est pas encore disponible. Il sera ajouté dans une prochaine version d'Anymus.",
@@ -93,7 +102,6 @@ const fr = {
     versGauche: "Déplacer vers la colonne précédente",
     versDroite: "Déplacer vers la colonne suivante",
     terminer: "Marquer comme terminée",
-    confirmerSuppression: (titre: string) => `Supprimer définitivement la tâche « ${titre} » ?`,
     resultats: (n: number) => (n > 1 ? `${n} tâches` : `${n} tâche`),
     reinitialiserFiltres: "Effacer les filtres",
   },
@@ -145,8 +153,6 @@ const fr = {
     jusquau: (d: string) => `jusqu'au ${d}`,
     duAu: (a: string, b: string) => `du ${a} au ${b}`,
     apartirDu: (d: string) => `à partir du ${d}`,
-    confirmerSuppression: (titre: string) =>
-      `Supprimer l'objectif « ${titre} » ? Ses étapes seront supprimées. Ses sous-objectifs et ses tâches liées sont conservés, mais détachés.`,
   },
   habitudes: {
     titre: "Habitudes",
@@ -175,7 +181,6 @@ const fr = {
     depuis: (d: string) => `Suivie depuis le ${d}`,
     vide: "Aucune habitude pour l'instant",
     videTexte: "Crée une habitude, choisis sa fréquence, puis coche-la chaque jour où tu l'as tenue.",
-    confirmerSuppression: (nom: string) => `Supprimer l'habitude « ${nom} » et tout son historique ?`,
     aideStats:
       "Taux de réussite : jours validés comparés aux jours attendus depuis le début de la semaine ou du mois, selon la fréquence. Une série quotidienne reste active tant que la veille est cochée ; pour les autres habitudes, la série compte les semaines où l'objectif est atteint.",
     details: "Détails",
@@ -200,7 +205,6 @@ const fr = {
       fin: "Fin",
       description: "Description",
     },
-    confirmerSuppression: (titre: string) => `Supprimer définitivement l'événement « ${titre} » ?`,
     joursCourts: ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."],
   },
   parametres: {

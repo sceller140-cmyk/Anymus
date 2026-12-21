@@ -1,7 +1,8 @@
 // Agenda : vue du jour et vue du mois, avec navigation entre les dates.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useApp } from "../contexte";
-import { api, type Evenement } from "../lib/api";
+import { type Evenement } from "../lib/api";
+import { useDonnees } from "../magasin";
 import {
   ajouterJours,
   ajouterMois,
@@ -11,7 +12,6 @@ import {
   grilleMois,
 } from "../lib/dates";
 import { FormulaireEvenement } from "../composants/FormulaireEvenement";
-import { Confirmation } from "../composants/Modale";
 import { Icone } from "../composants/Icone";
 
 type Vue = "jour" | "mois";
@@ -22,29 +22,16 @@ export function horaire(e: Evenement, journee: string): string {
 }
 
 export function Agenda() {
-  const { t, messageErreur, notifier } = useApp();
-  const [evenements, setEvenements] = useState<Evenement[] | null>(null);
+  const { t } = useApp();
+  const { evenements, evenementEnregistre, supprimer: supprimerPlusTard } = useDonnees();
   const [vue, setVue] = useState<Vue>("mois");
   const [date, setDate] = useState(aujourdhui());
   const [edition, setEdition] = useState<{ evenement?: Evenement; date: string } | null>(null);
-  const [aSupprimer, setASupprimer] = useState<Evenement | null>(null);
   const jour = aujourdhui();
-
-  const charger = useCallback(async () => {
-    try {
-      setEvenements(await api.evenements());
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }, [messageErreur, notifier]);
-
-  useEffect(() => {
-    charger();
-  }, [charger]);
 
   const parJour = useMemo(() => {
     const m = new Map<string, Evenement[]>();
-    for (const e of evenements ?? []) {
+    for (const e of evenements) {
       const l = m.get(e.date) ?? [];
       l.push(e);
       m.set(e.date, l);
@@ -58,18 +45,10 @@ export function Agenda() {
     setDate((d) => (vue === "jour" ? ajouterJours(d, sens) : ajouterMois(d, sens)));
   }
 
-  async function supprimer(e: Evenement) {
-    setASupprimer(null);
+  function supprimer(e: Evenement) {
     setEdition(null);
-    try {
-      await api.supprimerEvenement(e.id);
-      setEvenements((l) => (l ?? []).filter((x) => x.id !== e.id));
-    } catch (err) {
-      notifier(messageErreur(err), "erreur");
-    }
+    supprimerPlusTard("evenement", e.id, e.titre);
   }
-
-  if (!evenements) return <p className="vide">{t.commun.chargement}</p>;
 
   const moisCourant = date.slice(0, 7);
   const duJour = parJour.get(date) ?? [];
@@ -128,7 +107,7 @@ export function Agenda() {
                     className="bouton-icone danger"
                     title={t.commun.supprimer}
                     aria-label={t.commun.supprimer}
-                    onClick={() => setASupprimer(e)}
+                    onClick={() => supprimer(e)}
                   >
                     <Icone nom="corbeille" taille={16} />
                   </button>
@@ -187,27 +166,14 @@ export function Agenda() {
           evenement={edition.evenement}
           dateInitiale={edition.date}
           onFermer={() => setEdition(null)}
-          onSupprimer={(e) => setASupprimer(e)}
+          onSupprimer={(e) => supprimer(e)}
           onEnregistre={(maj) => {
             setEdition(null);
-            setEvenements((l) => {
-              const liste = l ?? [];
-              return liste.some((x) => x.id === maj.id) ? liste.map((x) => (x.id === maj.id ? maj : x)) : [...liste, maj];
-            });
+            evenementEnregistre(maj);
           }}
         />
       )}
 
-      {aSupprimer && (
-        <Confirmation
-          titre={t.commun.supprimer}
-          message={<p>{t.agenda.confirmerSuppression(aSupprimer.titre)}</p>}
-          libelleConfirmer={t.commun.supprimer}
-          danger
-          onAnnuler={() => setASupprimer(null)}
-          onConfirmer={() => supprimer(aSupprimer)}
-        />
-      )}
     </div>
   );
 }

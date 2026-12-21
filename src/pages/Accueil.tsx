@@ -1,9 +1,9 @@
 // Accueil (Command Center) : vue d'ensemble de la journée.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../contexte";
-import { api, type Evenement, type Habitude, type Objectif, type PrioriteJour, type Tache } from "../lib/api";
+import { type Habitude, type PrioriteJour, type Tache } from "../lib/api";
+import { useDonnees } from "../magasin";
 import {
-  aujourdhui,
   formaterDateCourte,
   formaterDateLongue,
   heureDuJour,
@@ -16,48 +16,20 @@ import type { Page } from "../navigation";
 import { Icone } from "../composants/Icone";
 
 export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
-  const { t, parametres, messageErreur, notifier } = useApp();
+  const { t, parametres } = useApp();
+  const { taches, evenements, priorites, objectifs, habitudes, jour, deplacerTache, definirPriorite, cocherHabitude } = useDonnees();
   const [maintenant, setMaintenant] = useState(() => new Date());
-  const [taches, setTaches] = useState<Tache[] | null>(null);
-  const [evenements, setEvenements] = useState<Evenement[]>([]);
-  const [priorites, setPriorites] = useState<PrioriteJour[]>([]);
-  const [objectifs, setObjectifs] = useState<Objectif[]>([]);
-  const [habitudes, setHabitudes] = useState<Habitude[]>([]);
 
-  // L'horloge avance toutes les 15 s ; le jour change tout seul à minuit.
+  // L'horloge avance toutes les 15 s (le jour, lui, vient du magasin et change à minuit).
   useEffect(() => {
     const id = setInterval(() => setMaintenant(new Date()), 15_000);
     return () => clearInterval(id);
   }, []);
-  const jour = aujourdhui();
   void maintenant;
-
-  const charger = useCallback(async () => {
-    try {
-      const [ta, ev, pr, ob, ha] = await Promise.all([
-        api.taches(),
-        api.evenements(),
-        api.priorites(jour),
-        api.objectifs(),
-        api.habitudes(jour),
-      ]);
-      setTaches(ta);
-      setEvenements(ev);
-      setPriorites(pr);
-      setObjectifs(ob);
-      setHabitudes(ha);
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }, [jour, messageErreur, notifier]);
-
-  useEffect(() => {
-    charger();
-  }, [charger]);
 
   const tachesDuJour = useMemo(
     () =>
-      (taches ?? [])
+      taches
         .filter((x) => x.statut !== "termine" && (x.statut === "en_cours" || (!!x.echeance && x.echeance <= jour)))
         .sort((a, b) => (a.echeance ?? "9999").localeCompare(b.echeance ?? "9999")),
     [taches, jour],
@@ -76,39 +48,15 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
   // Progression : priorités remplies + tâches dont l'échéance est aujourd'hui.
   const progression = useMemo(() => {
     const prio = priorites.filter((p) => p.texte);
-    const echeanceAujourdhui = (taches ?? []).filter((x) => x.echeance === jour);
+    const echeanceAujourdhui = taches.filter((x) => x.echeance === jour);
     const total = prio.length + echeanceAujourdhui.length;
     const faits = prio.filter((p) => p.faite).length + echeanceAujourdhui.filter((x) => x.statut === "termine").length;
     return { faits, total, pourcent: total ? Math.round((faits / total) * 100) : 0 };
   }, [priorites, taches, jour]);
 
-  async function enregistrerPriorite(p: PrioriteJour) {
-    try {
-      const maj = await api.definirPriorite(p);
-      setPriorites((l) => l.map((x) => (x.rang === maj.rang ? maj : x)));
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }
-
-  async function terminer(x: Tache) {
-    try {
-      const maj = await api.deplacerTache(x.id, "termine");
-      setTaches((l) => (l ?? []).map((y) => (y.id === maj.id ? maj : y)));
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }
-
-  async function cocherHabitude(h: Habitude) {
-    const faite = !h.validations.includes(jour);
-    try {
-      await api.cocherHabitude(h.id, jour, faite);
-      setHabitudes(await api.habitudes(jour));
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }
+  const enregistrerPriorite = (p: PrioriteJour) => definirPriorite(p);
+  const terminer = (x: Tache) => deplacerTache(x, "termine");
+  const cocher = (h: Habitude) => cocherHabitude(h, jour);
 
   const importants = objectifs.filter((o) => o.important && (o.statut === "en_cours" || o.statut === "en_pause"));
   const habitudesFaites = habitudes.filter((h) => h.validations.includes(jour)).length;
@@ -116,8 +64,6 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
 
   const prenom = parametres.prenom ?? "";
   const salutation = heureDuJour() >= 18 ? t.accueil.bonsoir(prenom) : t.accueil.bonjour(prenom);
-
-  if (!taches) return <p className="vide">{t.commun.chargement}</p>;
 
   return (
     <div className="page accueil">
@@ -185,7 +131,7 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
                       title={t.habitudes.cocher}
                       aria-label={`${h.nom} — ${t.habitudes.cocher}`}
                       aria-pressed={faite}
-                      onClick={() => cocherHabitude(h)}
+                      onClick={() => cocher(h)}
                     >
                       <Icone nom="coche" taille={14} />
                     </button>

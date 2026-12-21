@@ -49,7 +49,7 @@ soit l'accent choisi.
 | 1 | Design et logo | fait |
 | 2 | Alléger l'accueil et les Réglages : citation, carte objectif à long terme (valeur gardée), carte résumé, choix de langue retirés. Focus, Budget et Statistiques restent dans la barre latérale (choix de Clive, 16/12) | fait |
 | 3 | Rail Jour / Semaine / Cap (touches 1, 2, 3) et transitions de zoom ; Focus, Budget et Statistiques gardés sous un trait ; Semaine = Tâches + Agenda, Cap = Objectifs + Habitudes en onglets (provisoire) | fait |
-| 4 | Magasin de données partagé et Annuler | à faire |
+| 4 | Magasin de données partagé, mises à jour immédiates, silhouettes de chargement, « Annuler » 5 s au lieu des confirmations de suppression | fait |
 | 5 | Vue Jour | à faire |
 | 6 | Capture rapide Ctrl K | à faire |
 | 7 | Caps et jalons | à faire |
@@ -73,3 +73,19 @@ migration, avec sauvegarde datée avant.
 - Transitions de zoom : `src/lib/transition.ts` (View Transitions, 420 ms). Si Windows a coupé les
   « effets d'animation » (Paramètres > Accessibilité > Effets visuels), toutes les animations
   d'Anymus sont coupées aussi : c'est voulu.
+
+## Données partagées et Annuler (étape 4)
+
+- Magasin unique `src/magasin.tsx` (React `useState` + contexte, sans nouvelle dépendance : Zustand
+  n'apportait rien ici). Il charge une seule fois tâches, événements, objectifs, habitudes du jour et
+  priorités du jour ; les pages le lisent, il n'y a plus de « Chargement… » en changeant de vue.
+- Le jour local est vérifié toutes les 30 s : à minuit, habitudes et priorités sont rechargées.
+- Mises à jour immédiates (déplacer une tâche, cocher une habitude, une priorité ou une étape) :
+  l'écran change d'abord, la partie Rust confirme ensuite ; en cas d'échec l'écran revient en
+  arrière et un message s'affiche. Progressions et séries sont relues après coup (calculées en Rust).
+- Suppressions (tâche, événement, objectif, étape, habitude) : l'élément disparaît, une barre
+  « … supprimée · Annuler » reste 5 s (pause au survol ou au clavier) ; la base n'est modifiée qu'à
+  la fin. Fermer l'app pendant ces 5 s conserve l'élément. `src/composants/BarresAnnuler.tsx`.
+- Confirmations gardées : import qui remplace les données, effacement des exemples. Un import
+  abandonne les suppressions encore en attente.
+- Premier chargement : silhouettes (`src/composants/Silhouettes.tsx`).

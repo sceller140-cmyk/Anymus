@@ -1,56 +1,27 @@
 // Objectifs (V2) : arbre long terme > annuel > mensuel > hebdomadaire, étapes, tâches liées, progression.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../contexte";
-import { api, NIVEAUX, type Etape, type Niveau, type Objectif, type Tache } from "../lib/api";
+import { NIVEAUX, type Etape, type Niveau, type Objectif, type Tache } from "../lib/api";
+import { useDonnees } from "../magasin";
 import { formaterJour } from "../lib/dates";
 import { FormulaireObjectif } from "../composants/FormulaireObjectif";
 import { FormulaireTache } from "../composants/FormulaireTache";
-import { Confirmation } from "../composants/Modale";
 import { Icone } from "../composants/Icone";
 
 const actif = (o: Objectif) => o.statut === "en_cours" || o.statut === "en_pause";
 
 export function Objectifs() {
-  const { t, messageErreur, notifier } = useApp();
-  const [objectifs, setObjectifs] = useState<Objectif[] | null>(null);
-  const [taches, setTaches] = useState<Tache[]>([]);
+  const { t } = useApp();
+  const { objectifs, taches, recharger, supprimer } = useDonnees();
   const [filtreNiveau, setFiltreNiveau] = useState<Niveau | "">("");
   const [afficherTermines, setAfficherTermines] = useState(false);
   const [ouverts, setOuverts] = useState<Set<number>>(new Set());
   const [edition, setEdition] = useState<{ objectif?: Objectif; parent?: Objectif } | null>(null);
   const [nouvelleTache, setNouvelleTache] = useState<Objectif | null>(null);
-  const [aSupprimer, setASupprimer] = useState<Objectif | null>(null);
-
-  const charger = useCallback(async () => {
-    try {
-      const [ob, ta] = await Promise.all([api.objectifs(), api.taches()]);
-      setObjectifs(ob);
-      setTaches(ta);
-    } catch (e) {
-      notifier(messageErreur(e), "erreur");
-    }
-  }, [messageErreur, notifier]);
-
-  useEffect(() => {
-    charger();
-  }, [charger]);
-
-  /** Lance une action puis recharge tout (la progression dépend de plusieurs éléments). */
-  const agir = useCallback(
-    async (action: () => Promise<unknown>) => {
-      try {
-        await action();
-      } catch (e) {
-        notifier(messageErreur(e), "erreur");
-      }
-      await charger();
-    },
-    [charger, messageErreur, notifier],
-  );
 
   const visibles = useMemo(
     () =>
-      (objectifs ?? []).filter((o) => (afficherTermines || actif(o)) && (!filtreNiveau || o.niveau === filtreNiveau)),
+      objectifs.filter((o) => (afficherTermines || actif(o)) && (!filtreNiveau || o.niveau === filtreNiveau)),
     [objectifs, afficherTermines, filtreNiveau],
   );
 
@@ -69,8 +40,6 @@ export function Objectifs() {
       return n;
     });
 
-  if (!objectifs) return <p className="vide">{t.commun.chargement}</p>;
-
   const rendre = (o: Objectif, profondeur: number) => (
     <div key={o.id} className="branche" style={{ marginLeft: profondeur ? "1.6rem" : 0 }}>
       <CarteObjectif
@@ -81,9 +50,8 @@ export function Objectifs() {
         onBasculer={() => basculer(o.id)}
         onModifier={() => setEdition({ objectif: o })}
         onSousObjectif={() => setEdition({ parent: o })}
-        onSupprimer={() => setASupprimer(o)}
+        onSupprimer={() => supprimer("objectif", o.id, o.titre)}
         onNouvelleTache={() => setNouvelleTache(o)}
-        agir={agir}
       />
       {enfantsDe(o.id).map((e) => rendre(e, profondeur + 1))}
     </div>
@@ -141,7 +109,7 @@ export function Objectifs() {
           onFermer={() => setEdition(null)}
           onEnregistre={() => {
             setEdition(null);
-            charger();
+            recharger(["objectifs", "taches"]);
           }}
         />
       )}
@@ -155,25 +123,11 @@ export function Objectifs() {
           onEnregistre={() => {
             setOuverts((s) => new Set(s).add(nouvelleTache.id));
             setNouvelleTache(null);
-            charger();
+            recharger(["objectifs", "taches"]);
           }}
         />
       )}
 
-      {aSupprimer && (
-        <Confirmation
-          titre={t.commun.supprimer}
-          message={<p>{t.objectifs.confirmerSuppression(aSupprimer.titre)}</p>}
-          libelleConfirmer={t.commun.supprimer}
-          danger
-          onAnnuler={() => setASupprimer(null)}
-          onConfirmer={() => {
-            const o = aSupprimer;
-            setASupprimer(null);
-            agir(() => api.supprimerObjectif(o.id));
-          }}
-        />
-      )}
     </div>
   );
 }
@@ -198,11 +152,11 @@ interface PropsCarte {
   onSousObjectif: () => void;
   onSupprimer: () => void;
   onNouvelleTache: () => void;
-  agir: (action: () => Promise<unknown>) => Promise<void>;
 }
 
 function CarteObjectif(p: PropsCarte) {
   const { t } = useApp();
+  const { ajouterEtape: ajouterEtapeMagasin, deplacerTache } = useDonnees();
   const o = p.objectif;
   const [nouvelleEtape, setNouvelleEtape] = useState("");
   const etapesFaites = o.etapes.filter((e) => e.faite).length;
@@ -212,7 +166,7 @@ function CarteObjectif(p: PropsCarte) {
     const titre = nouvelleEtape.trim();
     if (!titre) return;
     setNouvelleEtape("");
-    p.agir(() => api.ajouterEtape(o.id, titre));
+    ajouterEtapeMagasin(o.id, titre);
   }
 
   return (
@@ -281,7 +235,7 @@ function CarteObjectif(p: PropsCarte) {
               {o.etapes.length === 0 && <p className="texte-doux petit">{t.objectifs.aucuneEtape}</p>}
               <ul className="liste-etapes">
                 {o.etapes.map((e) => (
-                  <LigneEtape key={e.id} etape={e} agir={p.agir} />
+                  <LigneEtape key={e.id} etape={e} />
                 ))}
               </ul>
               <div className="ajout-etape">
@@ -309,7 +263,7 @@ function CarteObjectif(p: PropsCarte) {
                         className={`case-ronde${x.statut === "termine" ? " cochee" : ""}`}
                         title={t.taches.terminer}
                         aria-label={t.taches.terminer}
-                        onClick={() => p.agir(() => api.deplacerTache(x.id, x.statut === "termine" ? "a_faire" : "termine"))}
+                        onClick={() => deplacerTache(x, x.statut === "termine" ? "a_faire" : "termine")}
                       >
                         <Icone nom="coche" taille={14} />
                       </button>
@@ -330,8 +284,9 @@ function CarteObjectif(p: PropsCarte) {
   );
 }
 
-function LigneEtape({ etape, agir }: { etape: Etape; agir: (a: () => Promise<unknown>) => Promise<void> }) {
+function LigneEtape({ etape }: { etape: Etape }) {
   const { t } = useApp();
+  const { modifierEtape, supprimer } = useDonnees();
   const [titre, setTitre] = useState(etape.titre);
   useEffect(() => setTitre(etape.titre), [etape.titre]);
 
@@ -340,7 +295,7 @@ function LigneEtape({ etape, agir }: { etape: Etape; agir: (a: () => Promise<unk
       <input
         type="checkbox"
         checked={etape.faite}
-        onChange={(e) => agir(() => api.modifierEtape(etape.id, etape.titre, e.target.checked))}
+        onChange={(e) => modifierEtape(etape, etape.titre, e.target.checked)}
         aria-label={etape.titre}
       />
       <input
@@ -350,7 +305,7 @@ function LigneEtape({ etape, agir }: { etape: Etape; agir: (a: () => Promise<unk
         onChange={(e) => setTitre(e.target.value)}
         onBlur={() => {
           if (!titre.trim()) setTitre(etape.titre);
-          else if (titre.trim() !== etape.titre) agir(() => api.modifierEtape(etape.id, titre, etape.faite));
+          else if (titre.trim() !== etape.titre) modifierEtape(etape, titre.trim(), etape.faite);
         }}
         onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
       />
@@ -358,7 +313,7 @@ function LigneEtape({ etape, agir }: { etape: Etape; agir: (a: () => Promise<unk
         className="bouton-icone danger"
         title={t.commun.supprimer}
         aria-label={t.commun.supprimer}
-        onClick={() => agir(() => api.supprimerEtape(etape.id))}
+        onClick={() => supprimer("etape", etape.id, etape.titre)}
       >
         <Icone nom="corbeille" taille={14} />
       </button>

@@ -1792,3 +1792,92 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
 select option {
   background: var(--surface-calque);
 }
+
+/* ---------- V2.5 étape 4 : barres « Annuler » et silhouettes de chargement ---------- */
+
+.barres-annuler {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 110;
+}
+
+.barre-annuler {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 320px;
+  max-width: 560px;
+  padding: 10px 12px 10px 18px;
+  background: var(--surface-calque);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-bouton);
+  box-shadow: var(--ombre);
+  animation: apparition var(--d-clic) var(--courbe-douce);
+}
+
+.barre-annuler-texte {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Fin trait or qui se vide pendant les 5 secondes ; il s'arrête au survol. */
+.barre-annuler-decompte {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 1px;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  animation: decompte var(--duree) linear forwards;
+}
+
+.barre-annuler.en-pause .barre-annuler-decompte {
+  animation-play-state: paused;
+}
+
+@keyframes decompte {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.silhouette {
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  animation: respiration 1.6s ease-in-out infinite;
+}
+
+.silhouette-titre {
+  width: 280px;
+  height: 44px;
+  border-radius: var(--rayon-petit);
+  margin-bottom: var(--ecart-blocs);
+}
+
+.silhouettes-grille {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.silhouette-carte {
+  height: 220px;
+}
+
+@keyframes respiration {
+  50% {
+    opacity: 0.55;
+  }
+}
