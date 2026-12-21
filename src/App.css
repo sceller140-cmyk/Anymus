@@ -105,97 +105,287 @@ textarea {
 
 .app {
   display: grid;
-  grid-template-columns: 220px 1fr;
+  grid-template-columns: 72px 1fr;
   height: 100vh;
-}
-
-.barre-laterale {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
-  padding: 1.5rem 0.75rem 1rem;
-  background: var(--surface);
-  border-right: 1px solid var(--bordure);
-}
-
-.marque {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  padding: 0 0.75rem 1.75rem;
-  color: var(--texte);
-}
-
-.marque-anneau {
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-}
-
-.marque-nom {
-  font-family: var(--police-titre);
-  font-size: 1.6rem;
-  line-height: 1;
-  letter-spacing: 0.01em;
-}
-
-.nav-liste {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.nav-bas {
-  margin-top: auto;
-}
-
-.nav-lien {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.55rem 0.75rem;
-  border: 0;
-  border-radius: var(--rayon-petit);
-  background: transparent;
-  color: var(--texte-doux);
-  cursor: pointer;
-  text-align: left;
-  transition: background var(--d-survol), color var(--d-survol);
-}
-
-.nav-lien:hover {
-  background: var(--surface-2);
-  color: var(--texte);
-}
-
-.nav-lien.actif {
-  background: var(--accent-doux);
-  color: var(--accent);
-}
-
-.nav-lien.a-venir span {
-  opacity: 0.7;
-}
-
-.nav-version {
-  margin-left: auto;
-  font-size: 0.7rem;
-  color: var(--texte-doux);
-  border: 1px solid var(--bordure);
-  border-radius: 999px;
-  padding: 0 0.45rem;
 }
 
 .contenu {
   overflow-y: auto;
-  animation: apparition var(--d-clic) var(--courbe-douce);
+  view-transition-name: contenu;
 }
 
 @keyframes apparition {
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+/* ---------- Rail (V2.5) ---------- */
+
+.rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 20px 0 16px;
+  border-right: 1px solid var(--bordure);
+  view-transition-name: rail;
+}
+
+.rail-logo {
+  padding-bottom: 28px;
+}
+
+.rail-anneau {
+  width: 30px;
+  height: 30px;
+  display: block;
+}
+
+.rail button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--texte-doux);
+}
+
+/* Échelle Jour → Semaine → Cap : une pastille par vue, reliée à la suivante par un trait. */
+.echelle {
+  --pas: 68px;
+  position: relative;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+
+.echelle li {
+  position: relative;
+  height: var(--pas);
+}
+
+.echelle li:not(:last-of-type)::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 52px;
+  height: 22px;
+  width: 1px;
+  background: var(--bordure);
+}
+
+.echelle-vue {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 0 0;
+  transition: color var(--d-survol);
+}
+
+.echelle-pastille {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 1px solid var(--texte-pale);
+  transition: border-color var(--d-survol);
+}
+
+.echelle-libelle {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+.echelle-vue:hover {
+  color: var(--texte);
+}
+
+.echelle-vue:hover .echelle-pastille {
+  border-color: var(--accent);
+}
+
+.echelle-vue.actif {
+  color: var(--texte);
+}
+
+/* La pastille pleine glisse le long du rail jusqu'à la vue active. */
+.echelle-curseur {
+  position: absolute;
+  left: calc(50% - 7px);
+  top: 12px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--degrade-accent);
+  transform: translateY(calc(var(--rang) * var(--pas)));
+  transition: transform 380ms var(--courbe-douce), opacity var(--d-clic);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.echelle-curseur.cache {
+  opacity: 0;
+}
+
+.rail-trait {
+  width: 28px;
+  height: 1px;
+  background: var(--bordure);
+  margin: 14px 0 10px;
+}
+
+.rail-modules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rail-module {
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 0;
+  border-radius: var(--rayon-petit);
+  transition: background var(--d-survol), color var(--d-survol);
+}
+
+.rail-module-libelle {
+  font-size: 10px;
+  color: var(--texte-pale);
+}
+
+.rail-module:hover {
+  background: var(--surface-2);
+  color: var(--texte);
+}
+
+.rail-module.actif {
+  color: var(--accent);
+}
+
+.rail-reglages {
+  margin-top: auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--bordure) !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--police-titre);
+  font-size: 17px;
+  color: var(--texte) !important;
+  transition: border-color var(--d-survol);
+}
+
+.rail-reglages:hover,
+.rail-reglages.actif {
+  border-color: var(--accent) !important;
+}
+
+.rail-reglages.actif {
+  color: var(--accent) !important;
+}
+
+/* ---------- Onglets d'une vue (Semaine, Cap) ---------- */
+
+.onglets-vue {
+  display: flex;
+  gap: 4px;
+  padding: 24px var(--marge-page) 0;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.onglets-vue button {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--texte-doux);
+  padding: 6px 14px;
+  border-radius: var(--rayon-bouton);
+  cursor: pointer;
+  transition: background var(--d-survol), color var(--d-survol), border-color var(--d-survol);
+}
+
+.onglets-vue button:hover {
+  color: var(--texte);
+}
+
+.onglets-vue button.actif {
+  background: var(--surface-2);
+  border-color: var(--bordure);
+  color: var(--texte);
+}
+
+.onglets-vue + .page {
+  padding-top: 20px;
+}
+
+/* ---------- Transitions de zoom entre les vues ---------- */
+
+/* Le rail ne bouge pas : seule sa pastille glisse. */
+::view-transition-old(rail) {
+  display: none;
+}
+::view-transition-new(rail) {
+  animation: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* Zone « aujourd'hui » : à l'étape 8, la colonne du jour de la Semaine deviendra la page Jour. */
+.zone-aujourdhui {
+  view-transition-name: aujourdhui;
+}
+
+::view-transition-group(contenu),
+::view-transition-group(aujourdhui) {
+  animation-duration: var(--d-vue);
+  animation-timing-function: var(--courbe-douce);
+}
+
+html[data-zoom="large"]::view-transition-old(contenu),
+html[data-zoom="large"]::view-transition-old(aujourdhui),
+html[data-zoom="proche"]::view-transition-new(contenu),
+html[data-zoom="proche"]::view-transition-new(aujourdhui) {
+  animation: zoom-recul var(--d-vue) var(--courbe-douce) both;
+}
+
+html[data-zoom="large"]::view-transition-new(contenu),
+html[data-zoom="large"]::view-transition-new(aujourdhui),
+html[data-zoom="proche"]::view-transition-old(contenu),
+html[data-zoom="proche"]::view-transition-old(aujourdhui) {
+  animation: zoom-approche var(--d-vue) var(--courbe-douce) both;
+}
+
+html[data-zoom="proche"]::view-transition-new(contenu),
+html[data-zoom="proche"]::view-transition-new(aujourdhui),
+html[data-zoom="proche"]::view-transition-old(contenu),
+html[data-zoom="proche"]::view-transition-old(aujourdhui) {
+  animation-direction: reverse;
+}
+
+/* Vue qui s'éloigne (échelle 0,94) ou qui arrive de près (échelle 1,04). */
+@keyframes zoom-recul {
+  to {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes zoom-approche {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
   }
 }
 

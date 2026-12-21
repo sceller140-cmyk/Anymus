@@ -12,7 +12,7 @@ import {
 import { estEnRetard } from "./Taches";
 import { horaire } from "./Agenda";
 import { periodeObjectif } from "./Objectifs";
-import type { Page } from "../composants/BarreLaterale";
+import type { Page } from "../navigation";
 import { Icone } from "../composants/Icone";
 
 export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
@@ -121,7 +121,7 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
 
   return (
     <div className="page accueil">
-      <header className="accueil-entete">
+      <header className="accueil-entete zone-aujourdhui">
         <div>
           <p className="texte-doux date-du-jour">{formaterDateLongue(jour, t.locale)}</p>
           <h1>

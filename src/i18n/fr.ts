@@ -28,6 +28,12 @@ const fr = {
     facultatif: "facultatif",
     erreurInattendue: "Une erreur est survenue",
   },
+  navigation: {
+    rail: "Navigation",
+    vues: { jour: "Jour", semaine: "Semaine", cap: "Cap" },
+    vueAvecTouche: (vue: string, touche: number) => `${vue} (touche ${touche})`,
+    moduleAVenir: (module: string, version: string) => `${module} : prévu pour la ${version}`,
+  },
   bientot: {
     titre: (module: string) => `${module} arrive bientôt`,
     texte: "Ce module n'est pas encore disponible. Il sera ajouté dans une prochaine version d'Anymus.",

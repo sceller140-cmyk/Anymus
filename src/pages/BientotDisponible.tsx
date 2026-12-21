@@ -1,7 +1,7 @@
 // Écran des modules pas encore développés (clairement indiqué, sans bouton factice).
 import { useApp } from "../contexte";
 import { Icone } from "../composants/Icone";
-import type { Page } from "../composants/BarreLaterale";
+import type { Page } from "../navigation";
 
 export function BientotDisponible({ page, version }: { page: Page; version: string }) {
   const { t } = useApp();

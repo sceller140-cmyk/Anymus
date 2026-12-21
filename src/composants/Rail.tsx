@@ -1,0 +1,68 @@
+// Rail de navigation (V2.5) : l'anneau Orbite en haut, l'échelle Jour → Semaine → Cap,
+// puis les modules à venir, et le rond des Réglages en bas.
+import { useApp } from "../contexte";
+import { ECHELLE, MODULES_A_VENIR, type ModuleAVenir, type Vue } from "../navigation";
+import { Icone } from "./Icone";
+import { LogoOrbite } from "./LogoOrbite";
+
+export function Rail({ vue, onChoisir }: { vue: Vue; onChoisir: (v: Vue) => void }) {
+  const { t, parametres } = useApp();
+  const n = t.navigation;
+  const rang = ECHELLE.indexOf(vue as (typeof ECHELLE)[number]);
+  const initiale = (parametres.prenom ?? "").trim().charAt(0).toUpperCase();
+
+  return (
+    <nav className="rail" aria-label={n.rail}>
+      <div className="rail-logo" title="Anymus">
+        <LogoOrbite className="rail-anneau" />
+      </div>
+
+      <ol className="echelle" style={{ ["--rang" as string]: Math.max(rang, 0) }}>
+        <span className={`echelle-curseur${rang < 0 ? " cache" : ""}`} aria-hidden="true" />
+        {ECHELLE.map((v, i) => (
+          <li key={v}>
+            <button
+              className={`echelle-vue${vue === v ? " actif" : ""}`}
+              onClick={() => onChoisir(v)}
+              aria-current={vue === v ? "page" : undefined}
+              aria-label={n.vueAvecTouche(n.vues[v], i + 1)}
+              title={n.vueAvecTouche(n.vues[v], i + 1)}
+            >
+              <span className="echelle-pastille" aria-hidden="true" />
+              <span className="echelle-libelle">{n.vues[v]}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+
+      <span className="rail-trait" aria-hidden="true" />
+
+      <ul className="rail-modules">
+        {(Object.keys(MODULES_A_VENIR) as ModuleAVenir[]).map((m) => (
+          <li key={m}>
+            <button
+              className={`rail-module${vue === m ? " actif" : ""}`}
+              onClick={() => onChoisir(m)}
+              aria-current={vue === m ? "page" : undefined}
+              aria-label={n.moduleAVenir(t.nav[m], MODULES_A_VENIR[m])}
+              title={n.moduleAVenir(t.nav[m], MODULES_A_VENIR[m])}
+            >
+              <Icone nom={m} taille={17} />
+              <span className="rail-module-libelle">{t.nav[m]}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <button
+        className={`rail-reglages${vue === "parametres" ? " actif" : ""}`}
+        onClick={() => onChoisir("parametres")}
+        aria-current={vue === "parametres" ? "page" : undefined}
+        aria-label={t.nav.parametres}
+        title={t.nav.parametres}
+      >
+        {initiale ? <span aria-hidden="true">{initiale}</span> : <Icone nom="parametres" taille={17} />}
+      </button>
+    </nav>
+  );
+}

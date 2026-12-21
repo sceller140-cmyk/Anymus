@@ -48,7 +48,7 @@ soit l'accent choisi.
 | --- | --- | --- |
 | 1 | Design et logo | fait |
 | 2 | Alléger l'accueil et les Réglages : citation, carte objectif à long terme (valeur gardée), carte résumé, choix de langue retirés. Focus, Budget et Statistiques restent dans la barre latérale (choix de Clive, 16/12) | fait |
-| 3 | Rail à quatre vues et transitions de zoom | à faire |
+| 3 | Rail Jour / Semaine / Cap (touches 1, 2, 3) et transitions de zoom ; Focus, Budget et Statistiques gardés sous un trait ; Semaine = Tâches + Agenda, Cap = Objectifs + Habitudes en onglets (provisoire) | fait |
 | 4 | Magasin de données partagé et Annuler | à faire |
 | 5 | Vue Jour | à faire |
 | 6 | Capture rapide Ctrl K | à faire |
@@ -61,3 +61,15 @@ soit l'accent choisi.
 Chaque étape : un commit, `npm run build` et `cargo test` passent, les données V1/V2 et
 l'export/import restent valides. Toute modification de la base passe par le prochain numéro libre de
 migration, avec sauvegarde datée avant.
+
+## Navigation (étape 3)
+
+- Rail de 72 px (`src/composants/Rail.tsx`) : anneau Orbite, échelle Jour → Semaine → Cap (une
+  pastille par vue, reliées par un trait de 1 px ; la pastille or glisse en 380 ms vers la vue
+  active), puis Focus, Budget et Statistiques sous un trait (pages « bientôt », choix de Clive),
+  et en bas le rond des Réglages avec l'initiale du prénom.
+- Vues et anciennes pages : `src/navigation.ts`. Onglets provisoires : `src/composants/Onglets.tsx`.
+- Touches 1, 2, 3 hors champ de saisie et hors fenêtre ouverte ; Échap ferme les fenêtres.
+- Transitions de zoom : `src/lib/transition.ts` (View Transitions, 420 ms). Si Windows a coupé les
+  « effets d'animation » (Paramètres > Accessibilité > Effets visuels), toutes les animations
+  d'Anymus sont coupées aussi : c'est voulu.
