@@ -187,6 +187,29 @@ export interface SaisieHabitude {
 
 export type Parametres = Record<string, string>;
 
+/** Session de Focus (étape 9). Horodatages UTC « AAAA-MM-JJTHH:MM:SSZ ». */
+export interface SessionFocus {
+  id: number;
+  tache_id: number | null;
+  debut: string;
+  fin_prevue: string;
+  fin: string | null;
+  duree_prevue_min: number;
+  pause_prevue_min: number;
+  duree_reelle_min: number | null;
+  temps_pause_s: number;
+  en_pause_depuis: string | null;
+  interruptions: number;
+  note: string;
+  resultat: "terminee" | "arretee" | null;
+}
+
+export interface TotauxFocus {
+  par_tache: Record<string, number>;
+  par_cap: Record<string, number>;
+  jour_min: number;
+}
+
 export const api = {
   infos: () => invoke<InfosApp>("infos_app"),
 
@@ -221,6 +244,15 @@ export const api = {
   modifierHabitude: (id: number, saisie: SaisieHabitude) => invoke<unknown>("habitude_modifier", { id, saisie }),
   supprimerHabitude: (id: number) => invoke<void>("habitude_supprimer", { id }),
   cocherHabitude: (id: number, date: string, faite: boolean) => invoke<void>("habitude_cocher", { id, date, faite }),
+
+  focusEnCours: () => invoke<SessionFocus | null>("focus_en_cours"),
+  focusDemarrer: (tacheId: number | null, dureeMin: number, pauseMin: number) =>
+    invoke<SessionFocus>("focus_demarrer", { tacheId, dureeMin, pauseMin }),
+  focusPause: (id: number) => invoke<SessionFocus>("focus_pause", { id }),
+  focusReprendre: (id: number) => invoke<SessionFocus>("focus_reprendre", { id }),
+  focusInterruption: (id: number, note: string) => invoke<SessionFocus>("focus_interruption", { id, note }),
+  focusTerminer: (id: number, resultat: "terminee" | "arretee") => invoke<SessionFocus>("focus_terminer", { id, resultat }),
+  focusTotaux: (jour: string) => invoke<TotauxFocus>("focus_totaux", { jour }),
 
   parametres: () => invoke<Parametres>("parametres_lire"),
   definirParametre: (cle: string, valeur: string) => invoke<void>("parametre_definir", { cle, valeur }),

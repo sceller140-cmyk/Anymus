@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 6;
+pub const VERSION_SCHEMA: i32 = 7;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
@@ -227,6 +227,26 @@ const MIGRATIONS: &[&str] = &[
     ),
     // Version 6 (V2.5, étape 8) : plus de statut « en cours » (voir SQL_EN_COURS_VERS_A_FAIRE).
     "UPDATE taches SET statut = 'a_faire' WHERE statut = 'en_cours';",
+    // Version 7 (V2.5, étape 9) : sessions de Focus. Le temps se recalcule depuis les horodatages
+    // (début, pauses, fin) ; une session sans fin est en cours et reprend au redémarrage.
+    concat!(
+        "CREATE TABLE sessions_focus (
+            id INTEGER PRIMARY KEY,
+            tache_id INTEGER REFERENCES taches(id) ON DELETE SET NULL,
+            debut TEXT NOT NULL,
+            fin_prevue TEXT NOT NULL,
+            fin TEXT,
+            duree_prevue_min INTEGER NOT NULL CHECK (duree_prevue_min BETWEEN 1 AND 240),
+            pause_prevue_min INTEGER NOT NULL DEFAULT 5 CHECK (pause_prevue_min BETWEEN 0 AND 60),
+            duree_reelle_min INTEGER,
+            temps_pause_s INTEGER NOT NULL DEFAULT 0,
+            en_pause_depuis TEXT,
+            interruptions INTEGER NOT NULL DEFAULT 0,
+            note TEXT NOT NULL DEFAULT '',
+            resultat TEXT CHECK (resultat IN ('terminee', 'arretee'))
+        );",
+        "CREATE INDEX sessions_focus_tache ON sessions_focus(tache_id);"
+    ),
 ];
 
 /// Chemins utilisés par l'application.

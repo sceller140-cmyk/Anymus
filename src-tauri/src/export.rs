@@ -5,6 +5,7 @@
 //! après une sauvegarde automatique de la base.
 
 use crate::db::{SQL_MAINTENANT, VERSION_SCHEMA};
+use crate::focus::{SessionFocus, toutes_les_sessions, verifier_session};
 use crate::journees::{Journee, toutes_les_journees, verifier_journee};
 use crate::habitudes::{Habitude, Validation, toutes_les_habitudes, toutes_les_validations, valider_habitude, SaisieHabitude};
 use crate::objectifs::{Etape, Objectif, SaisieObjectif, rang_niveau, tous_les_objectifs, toutes_les_etapes, valider_objectif};
@@ -40,6 +41,9 @@ pub struct Donnees {
     /// V2.5 (étape 5). Absent des exports plus anciens.
     #[serde(default)]
     pub journees: Vec<Journee>,
+    /// V2.5 (étape 9). Absent des exports plus anciens.
+    #[serde(default)]
+    pub sessions_focus: Vec<SessionFocus>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -81,6 +85,7 @@ pub fn exporter(conn: &Connection) -> Result<Sauvegarde, String> {
             habitudes: Some(toutes_les_habitudes(conn)?),
             validations_habitude: toutes_les_validations(conn)?,
             journees: toutes_les_journees(conn)?,
+            sessions_focus: toutes_les_sessions(conn)?,
         },
     })
 }
@@ -199,6 +204,22 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
             heure_fin: e.heure_fin.clone(),
         })?;
     }
+    let ids_taches: HashSet<i64> = d.taches.iter().map(|t| t.id).collect();
+    ids.clear();
+    let mut en_cours = 0;
+    for f in &d.sessions_focus {
+        if !ids.insert(f.id) {
+            return Err("identifiant_en_double".into());
+        }
+        verifier_session(f)?;
+        if f.tache_id.is_some_and(|t| !ids_taches.contains(&t)) {
+            return Err("introuvable".into());
+        }
+        en_cours += f.fin.is_none() as usize;
+    }
+    if en_cours > 1 {
+        return Err("focus_deja_en_cours".into());
+    }
     let mut dates = HashSet::new();
     for j in &d.journees {
         verifier_journee(j)?;
@@ -257,7 +278,7 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
          DELETE FROM validations_habitude; DELETE FROM habitudes;
          DELETE FROM taches; DELETE FROM etapes_objectif; DELETE FROM objectifs;
          DELETE FROM evenements; DELETE FROM priorites_jour; DELETE FROM parametres;
-         DELETE FROM journees;",
+         DELETE FROM journees; DELETE FROM sessions_focus;",
     )
     .map_err(e)?;
     for o in &s.donnees.objectifs {
@@ -313,6 +334,18 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
                 t.id, t.titre.trim(), t.description, t.priorite, t.echeance, t.categorie, t.statut,
                 t.position, t.cree_le, t.modifie_le, t.termine_le, t.demo as i64, t.objectif_id,
                 t.jour_planifie, t.heure_debut, t.heure_fin, t.duree_estimee_min, t.rang_du_jour
+            ],
+        )
+        .map_err(e)?;
+    }
+    for f in &s.donnees.sessions_focus {
+        tx.execute(
+            "INSERT INTO sessions_focus (id, tache_id, debut, fin_prevue, fin, duree_prevue_min, pause_prevue_min,
+                                         duree_reelle_min, temps_pause_s, en_pause_depuis, interruptions, note, resultat)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+            params![
+                f.id, f.tache_id, f.debut, f.fin_prevue, f.fin, f.duree_prevue_min, f.pause_prevue_min,
+                f.duree_reelle_min, f.temps_pause_s, f.en_pause_depuis, f.interruptions, f.note, f.resultat
             ],
         )
         .map_err(e)?;
@@ -459,6 +492,13 @@ mod tests {
         }
         crate::journees::definir_intention(&conn, "2026-12-16", "Avancer").unwrap();
         crate::journees::marquer_rituel(&conn, "2026-12-16", "matin").unwrap();
+        let tache_focus = lister_taches(&conn).unwrap()[0].id;
+        let f = crate::focus::demarrer(&conn, Some(tache_focus), 25, 5, 1_798_102_800).unwrap();
+        crate::focus::interruption(&conn, f.id, "Appel", 1_798_103_000).unwrap();
+        crate::focus::terminer(&conn, f.id, "terminee", 1_798_104_300).unwrap();
+        // Une session en cours (en pause) est gardée telle quelle : elle reprendra après l'import.
+        let f = crate::focus::demarrer(&conn, None, 50, 10, 1_798_110_000).unwrap();
+        crate::focus::mettre_en_pause(&conn, f.id, 1_798_110_600).unwrap();
         let fichier = d.join("export.json");
         exporter_vers(&conn, &fichier).unwrap();
         let original = exporter(&conn).unwrap();
@@ -480,6 +520,9 @@ mod tests {
         assert_eq!(copie.donnees.validations_habitude, original.donnees.validations_habitude);
         assert_eq!(copie.donnees.journees, original.donnees.journees);
         assert_eq!(copie.donnees.journees.len(), 1);
+        assert_eq!(copie.donnees.sessions_focus, original.donnees.sessions_focus);
+        assert_eq!(copie.donnees.sessions_focus.len(), 2);
+        assert!(crate::focus::session_en_cours(&autre).unwrap().unwrap().en_pause_depuis.is_some());
         assert_eq!(copie.donnees.habitudes.as_ref().unwrap()[0].cap_id, Some(lt.id));
         assert_eq!(copie.donnees.objectifs[1].type_, "jalon");
     }

@@ -1,15 +1,17 @@
 // Rail de navigation (V2.5) : l'anneau Orbite en haut, l'échelle Jour → Semaine → Cap,
-// puis les modules à venir, et le rond des Réglages en bas.
+// puis Focus (qui ouvre son calque), les modules à venir, et le rond des Réglages en bas.
 import { useApp } from "../contexte";
 import { ECHELLE, MODULES_A_VENIR, type ModuleAVenir, type Vue } from "../navigation";
 import { Icone } from "./Icone";
 import { LogoOrbite } from "./LogoOrbite";
+import { useFocus } from "../focus";
 
 export function Rail({ vue, onChoisir, onCapture }: { vue: Vue; onChoisir: (v: Vue) => void; onCapture: () => void }) {
   const { t, parametres } = useApp();
   const n = t.navigation;
   const rang = ECHELLE.indexOf(vue as (typeof ECHELLE)[number]);
   const initiale = (parametres.prenom ?? "").trim().charAt(0).toUpperCase();
+  const focus = useFocus();
 
   return (
     <nav className="rail" aria-label={n.rail}>
@@ -38,6 +40,17 @@ export function Rail({ vue, onChoisir, onCapture }: { vue: Vue; onChoisir: (v: V
       <span className="rail-trait" aria-hidden="true" />
 
       <ul className="rail-modules">
+        <li>
+          <button
+            className={`rail-module${focus.calque === "ouvert" ? " actif" : ""}`}
+            onClick={() => focus.ouvrir()}
+            aria-label={t.focus.ouvrir}
+            title={t.focus.ouvrir}
+          >
+            <Icone nom="focus" taille={17} />
+            <span className="rail-module-libelle">{t.nav.focus}</span>
+          </button>
+        </li>
         {(Object.keys(MODULES_A_VENIR) as ModuleAVenir[]).map((m) => (
           <li key={m}>
             <button

@@ -1,18 +1,18 @@
 // Navigation d'Anymus (V2.5) : une échelle de temps plutôt qu'un menu.
-// Jour (1) → Semaine (2) → Cap (3). Focus, Budget et Statistiques restent dans le rail
-// jusqu'à leur version ; les Réglages sont en bas.
+// Jour (1) → Semaine (2) → Cap (3). Focus (étape 9) est un calque, ouvert depuis le rail ; Budget et
+// Statistiques restent dans le rail avec leur page « bientôt » (choix de Clive) ; les Réglages sont en bas.
 
 /** Les vues affichées dans le rail. */
-export type Vue = "jour" | "semaine" | "cap" | "focus" | "budget" | "statistiques" | "parametres";
+export type Vue = "jour" | "semaine" | "cap" | "budget" | "statistiques" | "parametres";
 
 
 /** Les trois vues de l'échelle de temps, dans l'ordre du rail et de leurs touches 1, 2, 3. */
 export const ECHELLE = ["jour", "semaine", "cap"] as const;
 
 /** Modules pas encore disponibles et version prévue. */
-export const MODULES_A_VENIR = { focus: "V3", budget: "V4", statistiques: "V5" } as const;
+export const MODULES_A_VENIR = { budget: "V4", statistiques: "V5" } as const;
 export type ModuleAVenir = keyof typeof MODULES_A_VENIR;
 
 /** Place de chaque vue sur l'échelle : sert à choisir le sens du zoom. */
-export const HORIZON: Record<Vue, number> = { jour: 0, semaine: 1, cap: 2, focus: 3, budget: 3, statistiques: 3, parametres: 4 };
+export const HORIZON: Record<Vue, number> = { jour: 0, semaine: 1, cap: 2, budget: 3, statistiques: 3, parametres: 4 };
 

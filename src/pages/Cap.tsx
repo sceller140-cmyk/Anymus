@@ -12,6 +12,9 @@ import { FormulaireObjectif } from "../composants/FormulaireObjectif";
 import { FormulaireTache } from "../composants/FormulaireTache";
 import { TableauRituels } from "../composants/TableauRituels";
 import { Icone } from "../composants/Icone";
+import { BoutonFocus } from "../composants/BoutonFocus";
+import { useFocus } from "../focus";
+import { dureeLisible } from "../lib/focus";
 
 type Edition = { objectif?: Objectif; parent?: Objectif } | null;
 
@@ -189,13 +192,17 @@ function CarteCap(p: PropsCarteCap) {
     [p.taches],
   );
   const jalons = [...p.jalons].sort((a, b) => (a.date_fin ?? "9999").localeCompare(b.date_fin ?? "9999"));
+  const minutesFocus = useFocus().minutesCap(p.cap.id);
 
   return (
     <article className="carte carte-cap">
       <header className="carte-cap-entete">
-        <button className="carte-cap-titre" onClick={p.onOuvrir} title={c.ouvrir}>
-          {p.cap.titre}
-        </button>
+        <div>
+          <button className="carte-cap-titre" onClick={p.onOuvrir} title={c.ouvrir}>
+            {p.cap.titre}
+          </button>
+          {minutesFocus > 0 && <p className="intitule focus-du-cap">{t.focus.total(dureeLisible(minutesFocus))}</p>}
+        </div>
         <Anneau valeur={p.cap.progression} />
       </header>
 
@@ -249,6 +256,7 @@ function CarteCap(p: PropsCarteCap) {
                 {(x.jour_planifie ?? x.echeance) && (
                   <span className="texte-pale petit">{formaterDateCourte((x.jour_planifie ?? x.echeance)!, t.locale)}</span>
                 )}
+                <BoutonFocus tache={x} />
               </li>
             ))}
           </ul>

@@ -11,6 +11,9 @@ import { FormulaireTache } from "../composants/FormulaireTache";
 import { FormulaireEvenement } from "../composants/FormulaireEvenement";
 import { GrilleMois, horaire } from "../composants/GrilleMois";
 import { Icone } from "../composants/Icone";
+import { BoutonFocus } from "../composants/BoutonFocus";
+import { useFocus } from "../focus";
+import { dureeLisible } from "../lib/focus";
 
 const CHARGE_MAX_MIN = 8 * 60;
 const SEUIL_GLISSER_PX = 5;
@@ -136,7 +139,7 @@ export function Semaine({ onCapturer }: { onCapturer: (jour: string) => void }) 
   }
 
   function surPointerDown(e: PointerEvent<HTMLElement>, x: Tache) {
-    if (e.button !== 0 || (e.target as HTMLElement).closest(".case-ronde")) return;
+    if (e.button !== 0 || (e.target as HTMLElement).closest(".case-ronde, .bouton-focus")) return;
     depart.current = { tache: x, x: e.clientX, y: e.clientY, el: e.currentTarget };
     aGlisse.current = false;
   }
@@ -429,6 +432,7 @@ const CarteSemaine = memo(function CarteSemaine(p: PropsCarte) {
   const x = p.tache;
   const faite = x.statut === "termine";
   const retard = enRetard(x, p.jour);
+  const minutesFocus = useFocus().minutesTache(x.id);
   return (
     <li
       className={`tache-semaine${faite ? " faite" : ""}${p.souleve ? " souleve" : ""}${p.posee ? " posee" : ""}`}
@@ -455,7 +459,7 @@ const CarteSemaine = memo(function CarteSemaine(p: PropsCarte) {
       <button className="tache-semaine-titre" onClick={p.onOuvrir} title={t.commun.modifier} tabIndex={-1}>
         {x.priorite === "urgente" && !faite && <span className="point-urgent" aria-label={t.taches.priorites.urgente} />}
         <span className="texte-barrable">{x.titre}</span>
-        {(x.heure_debut || (p.avecEcheance && x.echeance) || x.demo) && (
+        {(x.heure_debut || (p.avecEcheance && x.echeance) || x.demo || minutesFocus > 0) && (
           <span className="tache-semaine-meta">
             {x.heure_debut && <span>{x.heure_debut}</span>}
             {p.avecEcheance && x.echeance && (
@@ -464,10 +468,12 @@ const CarteSemaine = memo(function CarteSemaine(p: PropsCarte) {
                 {formaterDateCourte(x.echeance, t.locale)}
               </span>
             )}
+            {minutesFocus > 0 && <span title={t.focus.total(dureeLisible(minutesFocus))}>{t.focus.total(dureeLisible(minutesFocus))}</span>}
             {x.demo && <span className="etiquette demo">{t.commun.exemple}</span>}
           </span>
         )}
       </button>
+      <BoutonFocus tache={x} />
     </li>
   );
 });

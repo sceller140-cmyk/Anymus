@@ -3031,3 +3031,199 @@ select option {
 .tache-semaine-titre .texte-barrable::after {
   display: none;
 }
+
+/* ---------- V2.5 étape 9 : Focus en calque ---------- */
+
+/* Fond noir uni : pas de lueur ni de halo (règle sur les fonds). */
+.focus-calque {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--fond);
+  view-transition-name: focus-zone;
+}
+
+::view-transition-group(focus-zone) {
+  animation-duration: var(--d-vue);
+  animation-timing-function: var(--courbe-douce);
+}
+
+.focus-contenu {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  max-width: 640px;
+  padding: 40px;
+  text-align: center;
+}
+
+.focus-reduire {
+  position: absolute;
+  top: 18px;
+  right: 22px;
+  font-size: 22px;
+  line-height: 1;
+}
+
+.focus-titre {
+  margin: 0;
+  font-family: var(--police-titre);
+  font-weight: 400;
+  font-size: 40px;
+  line-height: 1.15;
+  color: var(--texte);
+}
+
+.focus-cadran {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.focus-anneau {
+  transform: rotate(-90deg);
+}
+
+.focus-anneau-fond {
+  fill: none;
+  stroke: var(--surface-3);
+}
+
+.focus-anneau-plein {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 250ms linear;
+}
+
+.focus-temps {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.focus-chiffres {
+  font-family: var(--police-titre);
+  font-size: 64px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--texte);
+}
+
+.focus-commandes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.focus-commandes .compteur {
+  margin-left: 6px;
+}
+
+.focus-note input {
+  width: min(420px, 80vw);
+}
+
+.focus-aide {
+  margin: 0;
+}
+
+.focus-choix {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 18px;
+  width: min(460px, 86vw);
+  text-align: left;
+}
+
+.focus-choix .intitule,
+.focus-choix .focus-titre {
+  text-align: center;
+}
+
+.focus-choix .focus-commandes {
+  margin-top: 6px;
+}
+
+.focus-perso {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Pastille réduite : le temps restant dans un coin, un clic rouvre le Focus. */
+.focus-pastille {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px 8px 10px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-bouton);
+  background: var(--surface-calque);
+  box-shadow: var(--ombre);
+  color: var(--texte);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background var(--d-survol);
+}
+
+.focus-pastille:hover {
+  background: var(--surface-calque-2);
+}
+
+/* Bouton « Focus » d'une tâche : visible au survol, surbrillance discrète, sans or ni mouvement. */
+.bouton-focus {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-bouton);
+  background: transparent;
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--d-survol), background var(--d-survol), color var(--d-survol);
+}
+
+li:hover > .bouton-focus,
+.bouton-focus:focus-visible {
+  opacity: 1;
+}
+
+.bouton-focus:hover {
+  background: var(--surface-2);
+  color: var(--texte);
+}
+
+.tache-semaine .bouton-focus {
+  align-self: center;
+  padding: 1px 7px;
+  font-size: 11px;
+}
+
+.focus-total {
+  color: var(--texte-pale);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-du-jour,
+.focus-du-cap {
+  margin: 6px 0 0;
+}

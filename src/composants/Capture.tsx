@@ -11,6 +11,8 @@ import { FormulaireTache } from "./FormulaireTache";
 import { FormulaireEvenement } from "./FormulaireEvenement";
 import { Icone } from "./Icone";
 import type { Vue } from "../navigation";
+import { useFocus } from "../focus";
+import { lireFocus } from "../lib/focus";
 
 export interface Destination {
   vue: Vue;
@@ -22,7 +24,8 @@ type Choix =
   | { type: "tache"; tache: Tache }
   | { type: "evenement"; evenement: Evenement }
   | { type: "objectif"; id: number; titre: string }
-  | { type: "habitude"; id: number; nom: string };
+  | { type: "habitude"; id: number; nom: string }
+  | { type: "focus"; duree: number | null; tache: Tache | null };
 
 const MAX_RESULTATS = 8;
 
@@ -60,6 +63,7 @@ export function Capture({ ouverte, jourInitial, onFermer, onAller }: Props) {
     if (rendreCurseur) requestAnimationFrame(() => precedent.current?.focus?.());
   };
 
+  const focus = useFocus();
   const lu = useMemo(
     () =>
       lire(texte, {
@@ -86,6 +90,15 @@ export function Capture({ ouverte, jourInitial, onFermer, onAller }: Props) {
     const liste: Choix[] = [];
     const brut = texte.trim();
     if (!brut) return liste;
+    // « focus 25 », « focus 50 », « focus Rendre le TP » : lancer un Focus (en premier choix).
+    const f = lireFocus(brut);
+    if (f) {
+      const cle = normaliser(f.titre);
+      const tache = cle
+        ? (d.taches.filter((x) => x.statut !== "termine").find((x) => normaliser(x.titre).includes(cle)) ?? null)
+        : null;
+      if (!cle || tache) liste.push({ type: "focus", duree: f.duree, tache });
+    }
     const aller = lireAller(brut);
     const nomsVues: Record<string, Destination> = {
       [t.navigation.vues.jour]: { vue: "jour" },
@@ -199,6 +212,13 @@ export function Capture({ ouverte, jourInitial, onFermer, onAller }: Props) {
       case "habitude":
         fermer(false);
         onAller({ vue: "cap" });
+        return;
+      case "focus":
+        fermer(false);
+        if (focus.session) focus.ouvrir();
+        else if (x.duree) void focus.demarrer(x.tache?.id ?? null, x.duree, x.duree >= 50 ? 10 : 5);
+        else if (x.tache) void focus.demarrer(x.tache.id, 25, 5);
+        else focus.ouvrir();
     }
   };
 
@@ -235,6 +255,10 @@ export function Capture({ ouverte, jourInitial, onFermer, onAller }: Props) {
         return x.titre;
       case "habitude":
         return x.nom;
+      case "focus":
+        if (focus.session) return t.focus.deja;
+        if (x.tache) return t.focus.lancerSur(x.tache.titre);
+        return x.duree ? t.focus.lancerCapture(x.duree) : t.focus.lancerCaptureSans;
     }
   };
   const genre = (x: Choix) =>
@@ -242,7 +266,9 @@ export function Capture({ ouverte, jourInitial, onFermer, onAller }: Props) {
       ? c.genres[x.type]
       : x.type === "aller"
         ? c.genres.vue
-        : "";
+        : x.type === "focus"
+          ? t.focus.titre
+          : "";
   const detail = (x: Choix) => {
     if (x.type === "tache") return x.tache.jour_planifie ? nommerJour(x.tache.jour_planifie, d.jour) : x.tache.statut === "termine" ? t.taches.colonnes.termine : "";
     if (x.type === "evenement") return `${nommerJour(x.evenement.date, d.jour)}${x.evenement.heure_debut ? ` · ${x.evenement.heure_debut}` : ""}`;

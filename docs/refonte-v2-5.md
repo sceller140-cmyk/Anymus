@@ -54,7 +54,7 @@ soit l'accent choisi.
 | 6 | Capture rapide Ctrl K : noter (tâche ou rdv), chercher, aller ; lecture du français testée (26 tests) ; « Ajoutée à vendredi · Annuler » | fait |
 | 7 | Caps et jalons : migration 5, formulaires Cap ou Jalon, cap servi par un rituel, conseil au-delà de trois caps, jalon dépassé signalé | fait |
 | 8 | Vues Semaine et Cap : sept colonnes, bac « À planifier », glisser-déposer, Alt + flèches, bouton Mois ; cartes des caps, bloc Rituels, détail d'un cap ; migration 6 (plus de statut « en cours ») ; anciennes pages retirées | fait |
-| 9 | Focus en calque (ex-V3) | à faire |
+| 9 | Focus en calque (ex-V3) : calque noir avec anneau or, 25/5, 50/10 ou personnalisé, pause, interruptions déclarées (touche I), pastille réduite (Échap), écran de fin ; lancement au survol d'une tâche, par Ctrl K et par le rail ; temps de focus sur la tâche, le Jour et le cap ; migration 7 | fait |
 | 10 | Bilan et revue de la semaine (remplace la V5) | à faire |
 | 11 | Finitions Windows et premier lancement | à faire |
 
@@ -197,3 +197,30 @@ migration, avec sauvegarde datée avant.
 
 Rien n'a disparu, sauf le tri manuel par glisser dans une colonne du Kanban (la place parmi « les
 trois » se choisit dans la vue Jour) et le statut « en cours », retiré à la demande du prompt.
+
+## Étape 9 : Focus en calque (fait)
+
+- **Données** : migration 7, table `sessions_focus` (début, fin prévue, fin, durées prévue et réelle,
+  temps de pause, pause en cours, interruptions, note, résultat « terminee » ou « arretee »). Une seule
+  session en cours à la fois. Supprimer une tâche garde ses sessions (le lien passe à vide).
+  Export et import : les sessions sont dans la sauvegarde ; une ancienne sauvegarde sans sessions
+  s'importe toujours.
+- **Calcul du temps** (`src-tauri/src/focus.rs`, le même dans `src/lib/focus.ts`) : temps effectif =
+  maintenant (ou la fin) − début − pauses terminées − pause en cours. Rien n'est compté chaque
+  seconde : réduire l'app, mettre le PC en veille ou la fermer ne fausse pas la durée, et une
+  session en cours reprend au redémarrage (en pastille). Testé par `cargo test`
+  (`duree_juste_avec_pauses_et_redemarrage`) et `npm test`.
+- **Calque** (`src/composants/CalqueFocus.tsx`, état dans `src/focus.tsx`) : fond noir uni, titre de la
+  tâche en Instrument Serif, grand anneau or qui se vide, chiffres tabulaires. Pause / Reprendre
+  (Espace), Interruption (touche I, avec une note d'une ligne facultative), Terminer, Arrêter.
+  Échap réduit en pastille dans le coin (temps restant), un clic rouvre. À la fin : son doux, écran
+  « 25 min sur … » avec « Tâche terminée », « Pause 5 min » (minuteur de pause) et « Encore une
+  session ».
+- **Lancement** : bouton « Focus » au survol d'une tâche (Jour, Semaine, cartes de Cap ; surbrillance
+  discrète seulement), Ctrl K « focus 25 », « focus 50 », « focus Rendre le TP », entrée Focus du rail.
+  La ligne de la tâche s'agrandit en calque (View Transitions), sauf si Windows a les animations
+  coupées.
+- **Temps affiché** : sur la tâche (Jour, Semaine), dans l'en-tête du Jour (« 1 h 15 de focus
+  aujourd'hui ») et sur la carte du cap (jalons compris).
+- **Honnêteté** : aucune mesure automatique des réseaux sociaux ni blocage d'applications ; les
+  interruptions sont déclarées à la main. La notification Windows de fin arrive à l'étape 11.

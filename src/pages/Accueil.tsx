@@ -8,6 +8,9 @@ import type { Evenement, Habitude, Tache } from "../lib/api";
 import { useDonnees } from "../magasin";
 import { ajouterJours, formaterDateCourte, formaterDateLongue, heureDuJour, heureLocale } from "../lib/dates";
 import type { Vue } from "../navigation";
+import { useFocus } from "../focus";
+import { dureeLisible } from "../lib/focus";
+import { BoutonFocus } from "../composants/BoutonFocus";
 import { Icone } from "../composants/Icone";
 import { FormulaireTache } from "../composants/FormulaireTache";
 import { RituelMatin, RituelSoir } from "../composants/RituelsJournee";
@@ -213,6 +216,7 @@ function EnTete(p: {
   const { journee, definirIntention } = useDonnees();
   const [edite, setEdite] = useState(false);
   const [texte, setTexte] = useState(journee.intention);
+  const focusJour = useFocus().totaux.jour_min;
   useEffect(() => setTexte(journee.intention), [journee.intention]);
 
   const valider = () => {
@@ -260,6 +264,7 @@ function EnTete(p: {
             {journee.intention || t.accueil.intentionVide}
           </button>
         )}
+        {focusJour > 0 && <p className="intitule focus-du-jour">{t.focus.aujourdhui(dureeLisible(focusJour))}</p>}
         {p.soirPossible &&
           (p.soirFait ? (
             <p className="intitule soir-fait">{t.accueil.journeeCloturee}</p>
@@ -303,6 +308,7 @@ function LigneTache(p: {
   const { t } = useApp();
   const x = p.tache;
   const faite = x.statut === "termine";
+  const minutesFocus = useFocus().minutesTache(x.id);
   return (
     <li className={`ligne-tache${faite ? " faite" : ""}${p.grande ? " grande" : ""}`}>
       <button
@@ -321,6 +327,8 @@ function LigneTache(p: {
         <span className="texte-barrable">{x.titre}</span>
       </button>
       {x.heure_debut && <span className="horaire-tache">{x.heure_fin ? `${x.heure_debut} – ${x.heure_fin}` : x.heure_debut}</span>}
+      {minutesFocus > 0 && <span className="focus-total" title={t.focus.total(dureeLisible(minutesFocus))}>{dureeLisible(minutesFocus)}</span>}
+      <BoutonFocus tache={x} />
       {p.onRetirer && (
         <button className="bouton-icone retirer" onClick={p.onRetirer} title={t.accueil.retirerDesTrois} aria-label={t.accueil.retirerDesTrois}>
           ×

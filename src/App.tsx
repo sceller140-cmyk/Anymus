@@ -6,6 +6,8 @@ import "./styles/variables.css";
 import "./App.css";
 import { FournisseurApp, useApp } from "./contexte";
 import { FournisseurDonnees, useDonnees } from "./magasin";
+import { FournisseurFocus } from "./focus";
+import { CalqueFocus } from "./composants/CalqueFocus";
 import { BarresAnnuler } from "./composants/BarresAnnuler";
 import { Silhouettes } from "./composants/Silhouettes";
 import { Rail } from "./composants/Rail";
@@ -55,7 +57,7 @@ function Coquille() {
     const surTouche = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
       e.preventDefault();
-      if (document.querySelector(".modale-fond")) return;
+      if (document.querySelector(".modale-fond, .focus-calque")) return;
       setCapture((o) => (o ? null : {}));
     };
     window.addEventListener("keydown", surTouche);
@@ -66,7 +68,7 @@ function Coquille() {
   useEffect(() => {
     const surTouche = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || dansUnChamp(e.target)) return;
-      if (document.querySelector(".modale-fond, .capture-fond")) return;
+      if (document.querySelector(".modale-fond, .capture-fond, .focus-calque")) return;
       const i = ["1", "2", "3"].indexOf(e.key);
       if (i >= 0) {
         e.preventDefault();
@@ -86,7 +88,6 @@ function Coquille() {
     case "cap":
       vue = <Cap />;
       break;
-    case "focus":
     case "budget":
     case "statistiques":
       vue = <BientotDisponible page={etat.vue} version={MODULES_A_VENIR[etat.vue]} />;
@@ -110,6 +111,7 @@ function Coquille() {
         onFermer={() => setCapture(null)}
         onAller={aller}
       />
+      <CalqueFocus />
       <BarresAnnuler />
       <div className="notifications" aria-live="polite">
         {notifications.map((x) => (
@@ -126,7 +128,9 @@ export default function App() {
   return (
     <FournisseurApp>
       <FournisseurDonnees>
-        <Coquille />
+        <FournisseurFocus>
+          <Coquille />
+        </FournisseurFocus>
       </FournisseurDonnees>
     </FournisseurApp>
   );

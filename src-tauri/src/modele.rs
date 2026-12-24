@@ -747,11 +747,11 @@ pub fn effacer_demo(conn: &mut Connection) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use crate::db::{Chemins, ouvrir_au_demarrage, tests_outils::dossier_temp};
 
-    fn saisie(titre: &str, statut: &str) -> SaisieTache {
+    pub fn saisie(titre: &str, statut: &str) -> SaisieTache {
         SaisieTache {
             titre: titre.into(),
             description: String::new(),

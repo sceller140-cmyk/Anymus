@@ -24,3 +24,21 @@ export function changerAvecZoom(sens: SensZoom | null, maj: () => void) {
     if (racine.dataset.zoom === sens) delete racine.dataset.zoom;
   });
 }
+
+/**
+ * Focus (étape 9) : la ligne de la tâche s'agrandit jusqu'à remplir la fenêtre et devient le calque.
+ * La ligne et le calque partagent le view-transition-name « focus-zone » le temps de la transition.
+ */
+export function agrandirEnFocus(ligne: HTMLElement | null, maj: () => void) {
+  const doc = document as unknown as DocumentAvecTransitions;
+  const moinsDAnimations = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!ligne || moinsDAnimations || typeof doc.startViewTransition !== "function") {
+    maj();
+    return;
+  }
+  ligne.style.setProperty("view-transition-name", "focus-zone");
+  doc.startViewTransition.call(document, () => {
+    ligne.style.removeProperty("view-transition-name");
+    flushSync(maj);
+  });
+}

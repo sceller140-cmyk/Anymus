@@ -3,6 +3,7 @@
 
 mod db;
 mod export;
+mod focus;
 mod habitudes;
 mod jours;
 mod journees;
@@ -10,6 +11,7 @@ mod modele;
 mod objectifs;
 
 use db::Chemins;
+use focus::{SessionFocus, TotauxFocus};
 use habitudes::{Habitude, HabitudeSuivie, SaisieHabitude};
 use objectifs::{Etape, Objectif, ObjectifDetaille, SaisieObjectif};
 use journees::Journee;
@@ -234,6 +236,43 @@ fn habitude_cocher(etat: State<Etat>, id: i64, date: String, faite: bool) -> Res
 
 // ----- Paramètres et exemples -----
 
+// ----- Focus (étape 9) -----
+
+#[tauri::command]
+fn focus_en_cours(etat: State<Etat>) -> Res<Option<SessionFocus>> {
+    avec(&etat, |c| focus::session_en_cours(c))
+}
+
+#[tauri::command]
+fn focus_demarrer(etat: State<Etat>, tache_id: Option<i64>, duree_min: i64, pause_min: i64) -> Res<SessionFocus> {
+    avec(&etat, |c| focus::demarrer(c, tache_id, duree_min, pause_min, focus::maintenant()))
+}
+
+#[tauri::command]
+fn focus_pause(etat: State<Etat>, id: i64) -> Res<SessionFocus> {
+    avec(&etat, |c| focus::mettre_en_pause(c, id, focus::maintenant()))
+}
+
+#[tauri::command]
+fn focus_reprendre(etat: State<Etat>, id: i64) -> Res<SessionFocus> {
+    avec(&etat, |c| focus::reprendre(c, id, focus::maintenant()))
+}
+
+#[tauri::command]
+fn focus_interruption(etat: State<Etat>, id: i64, note: String) -> Res<SessionFocus> {
+    avec(&etat, |c| focus::interruption(c, id, &note, focus::maintenant()))
+}
+
+#[tauri::command]
+fn focus_terminer(etat: State<Etat>, id: i64, resultat: String) -> Res<SessionFocus> {
+    avec(&etat, |c| focus::terminer(c, id, &resultat, focus::maintenant()))
+}
+
+#[tauri::command]
+fn focus_totaux(etat: State<Etat>, jour: String) -> Res<TotauxFocus> {
+    avec(&etat, |c| focus::totaux(c, &jour))
+}
+
 #[tauri::command]
 fn parametres_lire(etat: State<Etat>) -> Res<BTreeMap<String, String>> {
     avec(&etat, |c| modele::lire_parametres(c))
@@ -324,6 +363,13 @@ pub fn run() {
             habitude_modifier,
             habitude_supprimer,
             habitude_cocher,
+            focus_en_cours,
+            focus_demarrer,
+            focus_pause,
+            focus_reprendre,
+            focus_interruption,
+            focus_terminer,
+            focus_totaux,
             parametres_lire,
             parametre_definir,
             demo_compter,
