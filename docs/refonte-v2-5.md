@@ -51,7 +51,7 @@ soit l'accent choisi.
 | 3 | Rail Jour / Semaine / Cap (touches 1, 2, 3) et transitions de zoom ; Focus, Budget et Statistiques gardés sous un trait ; Semaine = Tâches + Agenda, Cap = Objectifs + Habitudes en onglets (provisoire) | fait |
 | 4 | Magasin de données partagé, mises à jour immédiates, silhouettes de chargement, « Annuler » 5 s au lieu des confirmations de suppression | fait |
 | 5 | Vue Jour : intention, anneau du jour, les trois (vraies tâches), rituels, fil horaire, Ensuite et Demain ; rituel du matin et clôture du soir ; « habitudes » devient « rituels » dans l'interface ; migration 4 | fait |
-| 6 | Capture rapide Ctrl K | à faire |
+| 6 | Capture rapide Ctrl K : noter (tâche ou rdv), chercher, aller ; lecture du français testée (26 tests) ; « Ajoutée à vendredi · Annuler » | fait |
 | 7 | Caps et jalons | à faire |
 | 8 | Vues Semaine et Cap | à faire |
 | 9 | Focus en calque (ex-V3) | à faire |
@@ -110,3 +110,29 @@ migration, avec sauvegarde datée avant.
   laisser.
 - Le formulaire de tâche permet de choisir le jour prévu, le créneau et la durée estimée.
 - Pas encore de bouton Focus (étape 9).
+
+## Capture rapide Ctrl K (étape 6)
+
+- Ctrl K, ou la loupe en bas du rail, ouvre la barre (`src/composants/Capture.tsx`). La vue derrière se
+  floute et s'assombrit (voile neutre `--voile-leger`, sans lueur). Échap ferme et rend le curseur.
+- Entrée crée une tâche ; un texte qui commence par « rdv », « rendez-vous » ou « événement » crée un
+  événement (aujourd'hui si aucune date). Après la création : « Ajoutée à vendredi · Annuler » pendant
+  5 secondes ; Annuler supprime ce qui vient d'être créé.
+- Chercher : tous les mots tapés doivent se trouver dans le titre, la description (ou la catégorie)
+  d'une tâche, d'un événement, d'un objectif ou d'un rituel. ↑ ↓ puis Entrée ouvrent la tâche ou
+  l'événement dans son formulaire ; un objectif ou un rituel ouvre l'onglet correspondant de Cap.
+- Aller : « jour », « semaine », « cap », « réglages ».
+- Lecture du français : `src/lib/capture.ts`, sans dépendance ni service en ligne. Écrite en TypeScript
+  parce qu'elle tourne à chaque frappe pour afficher les étiquettes (pas d'aller-retour vers Rust),
+  testée avec le lanceur de tests intégré à Node (`npm test`, `src/lib/capture.test.ts`), sans outil
+  ajouté. Règles retenues :
+  - un jour de la semaine désigne le prochain de ce nom, aujourd'hui compris ; « lundi prochain » celui
+    de la semaine suivante ;
+  - « le 19 » (avec « le ») : ce mois-ci s'il n'est pas passé, sinon le mois suivant ; un quantième qui
+    n'existe pas dans un mois (31) passe au prochain mois qui l'a. Un nombre seul (« Chapitre 3 ») reste
+    dans le titre ;
+  - une heure sans date : aujourd'hui si elle n'est pas passée, sinon demain ;
+  - « 1h30 » ou « 2h » sans « à » devant et sous 5 h sont des durées ; « à 2h », « 14h » sont des heures ;
+  - #mot relie l'objectif dont le titre contient ce mot (sans tenir compte des accents), sinon le mot
+    devient la catégorie ;
+  - avec une heure et une durée, l'heure de fin est calculée.

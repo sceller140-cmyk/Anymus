@@ -16,6 +16,7 @@ const CHEMINS: Record<string, string> = {
   coche: "M5 12l5 5L20 7",
   corbeille: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
   crayon: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
+  loupe: "M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l4 4",
 };
 
 export function Icone({ nom, taille = 18 }: { nom: keyof typeof CHEMINS | string; taille?: number }) {

@@ -9,6 +9,7 @@ import { FournisseurDonnees, useDonnees } from "./magasin";
 import { BarresAnnuler } from "./composants/BarresAnnuler";
 import { Silhouettes } from "./composants/Silhouettes";
 import { Rail } from "./composants/Rail";
+import { Capture } from "./composants/Capture";
 import { Onglets } from "./composants/Onglets";
 import {
   ECHELLE,
@@ -60,12 +61,25 @@ function Coquille() {
   }, []);
 
   const naviguer = useCallback((p: Page) => aller(destination(p)), [aller]);
+  const [capture, setCapture] = useState(false);
+
+  // Ctrl K : capture rapide (pas par-dessus une fenêtre déjà ouverte).
+  useEffect(() => {
+    const surTouche = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      if (document.querySelector(".modale-fond")) return;
+      setCapture((o) => !o);
+    };
+    window.addEventListener("keydown", surTouche);
+    return () => window.removeEventListener("keydown", surTouche);
+  }, []);
 
   // Touches 1, 2, 3 : Jour, Semaine, Cap (hors champ de saisie et hors fenêtre ouverte).
   useEffect(() => {
     const surTouche = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || dansUnChamp(e.target)) return;
-      if (document.querySelector(".modale-fond")) return;
+      if (document.querySelector(".modale-fond, .capture-fond")) return;
       const i = ["1", "2", "3"].indexOf(e.key);
       if (i >= 0) {
         e.preventDefault();
@@ -126,10 +140,11 @@ function Coquille() {
 
   return (
     <div className="app">
-      <Rail vue={etat.vue} onChoisir={(v) => aller({ vue: v })} />
+      <Rail vue={etat.vue} onChoisir={(v) => aller({ vue: v })} onCapture={() => setCapture(true)} />
       <main className="contenu" ref={contenu}>
         {vue}
       </main>
+      <Capture ouverte={capture && pret && charge} onFermer={() => setCapture(false)} onAller={aller} />
       <BarresAnnuler />
       <div className="notifications" aria-live="polite">
         {notifications.map((x) => (

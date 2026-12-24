@@ -43,6 +43,13 @@ export interface Suppression {
 
 const DELAI_ANNULER_MS = 5000;
 
+/** Une confirmation avec « Annuler » après une création (capture rapide), pendant 5 secondes. */
+export interface Annonce {
+  cle: string;
+  texte: string;
+  annuler: () => void;
+}
+
 /** Listes à relire après une suppression (les liens et les progressions changent). */
 const DEPENDANCES: Record<TypeElement, Liste[]> = {
   tache: ["taches", "objectifs"],
@@ -84,6 +91,9 @@ interface ValeurMagasin extends Donnees {
   abandonnerSuppressions: () => void;
   confirmerSuppression: (cle: string) => void;
   delaiAnnuler: number;
+  annonces: Annonce[];
+  annoncer: (texte: string, annuler: () => void) => void;
+  retirerAnnonce: (cle: string) => void;
 }
 
 const Contexte = createContext<ValeurMagasin | null>(null);
@@ -107,6 +117,13 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
   const [charge, setCharge] = useState(false);
   const [jour, setJour] = useState(aujourdhui);
   const [suppressions, setSuppressions] = useState<Suppression[]>([]);
+  const [annonces, setAnnonces] = useState<Annonce[]>([]);
+  const numeroAnnonce = useRef(0);
+  const annoncer = useCallback((texte: string, annuler: () => void) => {
+    const cle = `annonce:${++numeroAnnonce.current}`;
+    setAnnonces((l) => [...l, { cle, texte, annuler }]);
+  }, []);
+  const retirerAnnonce = useCallback((cle: string) => setAnnonces((l) => l.filter((a) => a.cle !== cle)), []);
   const refDonnees = useRef(donnees);
   refDonnees.current = donnees;
   const refJour = useRef(jour);
@@ -369,6 +386,9 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
       abandonnerSuppressions,
       confirmerSuppression,
       delaiAnnuler: DELAI_ANNULER_MS,
+      annonces,
+      annoncer,
+      retirerAnnonce,
     }),
     [
       visibles,
@@ -389,6 +409,9 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
       annulerSuppression,
       abandonnerSuppressions,
       confirmerSuppression,
+      annonces,
+      annoncer,
+      retirerAnnonce,
     ],
   );
 

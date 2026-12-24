@@ -270,8 +270,28 @@ textarea {
   color: var(--accent);
 }
 
-.rail-reglages {
+.rail-loupe {
   margin-top: auto;
+  margin-bottom: 12px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--texte-doux);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color var(--d-survol), background var(--d-survol);
+}
+
+.rail-loupe:hover {
+  color: var(--texte);
+  background: var(--surface-2);
+}
+
+.rail-reglages {
   width: 34px;
   height: 34px;
   border-radius: 50%;
@@ -2496,5 +2516,164 @@ select option {
 @media (max-width: 900px) {
   .cartes-bas {
     grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- V2.5 étape 6 : capture rapide (Ctrl K) ---------- */
+
+.capture-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: var(--voile-leger);
+  backdrop-filter: blur(3px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16vh 24px 24px;
+  animation: fondu var(--d-survol) var(--courbe-douce);
+}
+
+.capture {
+  width: min(640px, 100%);
+  background: var(--surface-calque);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  box-shadow: var(--ombre);
+  overflow: hidden;
+  animation: capture-arrivee var(--d-clic) var(--courbe-douce);
+}
+
+@keyframes capture-arrivee {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+}
+
+.capture-barre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px;
+  color: var(--texte-doux);
+}
+
+.capture-champ {
+  flex: 1;
+  height: 58px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--texte);
+  font-size: 16px;
+  outline: none;
+  padding: 0;
+}
+
+.capture-champ::placeholder {
+  color: var(--texte-pale);
+}
+
+.capture-etiquettes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 20px 14px;
+}
+
+.etiquette-capture {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: var(--rayon-bouton);
+  border: 1px solid var(--bordure);
+  background: var(--surface-2);
+  color: var(--texte);
+  font-variant-numeric: tabular-nums;
+  animation: fondu var(--d-survol) var(--courbe-douce);
+}
+
+.etiquette-date,
+.etiquette-heure,
+.etiquette-evenement {
+  color: var(--accent-clair);
+  border-color: var(--accent-fonce);
+}
+
+.etiquette-priorite::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--urgent);
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.capture-choix {
+  list-style: none;
+  margin: 0;
+  padding: 6px;
+  border-top: 1px solid var(--bordure);
+  max-height: 46vh;
+  overflow-y: auto;
+}
+
+.capture-ligne {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 14px;
+  border-radius: var(--rayon-petit);
+  cursor: pointer;
+  color: var(--texte);
+  font-size: 14px;
+}
+
+.capture-ligne.choisie {
+  background: var(--surface-2);
+}
+
+.ligne-creer svg {
+  color: var(--accent);
+}
+
+.capture-genre {
+  width: 74px;
+  flex-shrink: 0;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-pale);
+}
+
+.capture-libelle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.capture-detail {
+  font-size: 12.5px;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.capture-aide {
+  margin: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--bordure);
+  font-size: 12px;
+  color: var(--texte-pale);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .capture-fond,
+  .capture,
+  .etiquette-capture {
+    animation: none;
   }
 }

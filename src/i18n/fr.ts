@@ -34,6 +34,22 @@ const fr = {
     vueAvecTouche: (vue: string, touche: number) => `${vue} (touche ${touche})`,
     moduleAVenir: (module: string, version: string) => `${module} : prévu pour la ${version}`,
   },
+  capture: {
+    ouvrir: "Capturer ou chercher (Ctrl K)",
+    placeholder: "Noter une tâche, « rdv … », chercher, ou aller à jour, semaine, cap…",
+    aide: "Entrée pour créer · ↑ ↓ pour choisir un résultat · Échap pour fermer",
+    creerTache: (titre: string) => `Créer la tâche « ${titre} »`,
+    creerEvenement: (titre: string) => `Créer l'événement « ${titre} »`,
+    titreManquant: "Écris un titre",
+    aller: (vue: string) => `Aller à ${vue}`,
+    resultats: "Résultats",
+    genres: { tache: "Tâche", evenement: "Événement", objectif: "Objectif", habitude: "Rituel", vue: "Vue" },
+    // « Ajoutée à vendredi », « Ajoutée pour demain », « Ajoutée au mardi 19 janv. »
+    ajouteeA: (jour: string) =>
+      /^(aujourd|demain|après)/.test(jour) ? `Ajoutée pour ${jour}` : /\d/.test(jour) ? `Ajoutée au ${jour}` : `Ajoutée à ${jour}`,
+    ajouteeSansDate: "Tâche ajoutée",
+    evenementAjoute: (jour: string) => (/\d/.test(jour) ? `Événement ajouté le ${jour}` : `Événement ajouté ${jour}`),
+  },
   annuler: {
     supprime: {
       tache: "Tâche supprimée",

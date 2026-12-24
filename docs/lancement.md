@@ -59,6 +59,12 @@ cd src-tauri; cargo test; cd ..
 ```
 Ils vérifient la base (migrations, redémarrages, sauvegardes, export puis import),
 les objectifs (hiérarchie, progression) et les habitudes (séries, taux de réussite).
+
+La lecture du français de la capture rapide (Ctrl K) a ses propres tests, lancés par Node
+(aucun outil à installer en plus) :
+```powershell
+npm test
+```
 Ce qui reste à tester à la main : `docs/tester-la-v1.md` et `docs/tester-la-v2.md`.
 
 ## Disque C presque plein

@@ -5,7 +5,7 @@ import { ECHELLE, MODULES_A_VENIR, type ModuleAVenir, type Vue } from "../naviga
 import { Icone } from "./Icone";
 import { LogoOrbite } from "./LogoOrbite";
 
-export function Rail({ vue, onChoisir }: { vue: Vue; onChoisir: (v: Vue) => void }) {
+export function Rail({ vue, onChoisir, onCapture }: { vue: Vue; onChoisir: (v: Vue) => void; onCapture: () => void }) {
   const { t, parametres } = useApp();
   const n = t.navigation;
   const rang = ECHELLE.indexOf(vue as (typeof ECHELLE)[number]);
@@ -53,6 +53,10 @@ export function Rail({ vue, onChoisir }: { vue: Vue; onChoisir: (v: Vue) => void
           </li>
         ))}
       </ul>
+
+      <button className="rail-loupe" onClick={onCapture} aria-label={t.capture.ouvrir} title={t.capture.ouvrir}>
+        <Icone nom="loupe" taille={17} />
+      </button>
 
       <button
         className={`rail-reglages${vue === "parametres" ? " actif" : ""}`}
