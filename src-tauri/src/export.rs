@@ -44,6 +44,9 @@ pub struct Donnees {
     /// V2.5 (étape 9). Absent des exports plus anciens.
     #[serde(default)]
     pub sessions_focus: Vec<SessionFocus>,
+    /// V2.5 (étape 10). Absent des exports plus anciens.
+    #[serde(default)]
+    pub revues_semaine: Vec<crate::bilan::Revue>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -86,6 +89,7 @@ pub fn exporter(conn: &Connection) -> Result<Sauvegarde, String> {
             validations_habitude: toutes_les_validations(conn)?,
             journees: toutes_les_journees(conn)?,
             sessions_focus: toutes_les_sessions(conn)?,
+            revues_semaine: crate::bilan::toutes_les_revues(conn)?,
         },
     })
 }
@@ -220,6 +224,14 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
     if en_cours > 1 {
         return Err("focus_deja_en_cours".into());
     }
+    // Revues : un choix peut viser une tâche supprimée depuis ; il est alors simplement ignoré.
+    let mut lundis = HashSet::new();
+    for r in &d.revues_semaine {
+        crate::bilan::verifier_revue(r)?;
+        if !lundis.insert(&r.lundi) {
+            return Err("identifiant_en_double".into());
+        }
+    }
     let mut dates = HashSet::new();
     for j in &d.journees {
         verifier_journee(j)?;
@@ -278,17 +290,18 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
          DELETE FROM validations_habitude; DELETE FROM habitudes;
          DELETE FROM taches; DELETE FROM etapes_objectif; DELETE FROM objectifs;
          DELETE FROM evenements; DELETE FROM priorites_jour; DELETE FROM parametres;
-         DELETE FROM journees; DELETE FROM sessions_focus;",
+         DELETE FROM journees; DELETE FROM sessions_focus; DELETE FROM revues_semaine;",
     )
     .map_err(e)?;
     for o in &s.donnees.objectifs {
         tx.execute(
             "INSERT INTO objectifs (id, parent_id, niveau, titre, description, date_debut, date_fin, statut,
-                                    progression_manuelle, important, cree_le, modifie_le, type)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                                    progression_manuelle, important, cree_le, modifie_le, type, atteint_le)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
             params![
                 o.id, o.parent_id, o.niveau, o.titre.trim(), o.description, o.date_debut, o.date_fin,
-                o.statut, o.progression_manuelle, o.important as i64, o.cree_le, o.modifie_le, o.type_
+                o.statut, o.progression_manuelle, o.important as i64, o.cree_le, o.modifie_le, o.type_,
+                o.atteint_le
             ],
         )
         .map_err(e)?;
@@ -328,12 +341,13 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
         tx.execute(
             "INSERT INTO taches (id, titre, description, priorite, echeance, categorie, statut, position,
                                  cree_le, modifie_le, termine_le, demo, objectif_id,
-                                 jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
+                                 jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour, nb_reports)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19)",
             params![
                 t.id, t.titre.trim(), t.description, t.priorite, t.echeance, t.categorie, t.statut,
                 t.position, t.cree_le, t.modifie_le, t.termine_le, t.demo as i64, t.objectif_id,
-                t.jour_planifie, t.heure_debut, t.heure_fin, t.duree_estimee_min, t.rang_du_jour
+                t.jour_planifie, t.heure_debut, t.heure_fin, t.duree_estimee_min, t.rang_du_jour,
+                t.nb_reports.max(0)
             ],
         )
         .map_err(e)?;
@@ -375,6 +389,13 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
         )
         .map_err(e)?;
     }
+    for r in &s.donnees.revues_semaine {
+        tx.execute(
+            "INSERT INTO revues_semaine (lundi, faite_le, choix) VALUES (?1, ?2, ?3)",
+            params![r.lundi, r.faite_le, r.choix.join(",")],
+        )
+        .map_err(e)?;
+    }
     // Sauvegarde plus ancienne que l'étape 5 : ses priorités d'aujourd'hui et des jours futurs
     // deviennent des tâches, comme lors de la migration 4.
     tx.execute_batch(crate::db::SQL_CONVERSION_PRIORITES).map_err(e)?;
@@ -391,6 +412,8 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
     // jalons, et objectif à long terme écrit par l'utilisateur transformé en cap, comme lors de
     // la migration 5. (Sur un fichier récent, la conversion ne change rien.)
     tx.execute_batch(crate::db::SQL_CONVERSION_OBJECTIFS).map_err(e)?;
+    // Jalons atteints d'une sauvegarde plus ancienne que l'étape 10 : date d'atteinte estimée.
+    tx.execute_batch(crate::db::SQL_DATE_ATTEINTE).map_err(e)?;
     // Plus de statut « en cours » depuis l'étape 8, comme lors de la migration 6.
     tx.execute_batch(crate::db::SQL_EN_COURS_VERS_A_FAIRE).map_err(e)?;
     if s.schema < 5 {

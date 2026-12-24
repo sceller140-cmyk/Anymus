@@ -9,7 +9,7 @@ import { useDonnees } from "../magasin";
 import { ajouterJours, formaterDateCourte, formaterDateLongue, heureDuJour, heureLocale } from "../lib/dates";
 import type { Vue } from "../navigation";
 import { useFocus } from "../focus";
-import { courbeStandard, moinsDAnimations } from "../lib/mouvement";
+import { useCompteur } from "../lib/compteur";
 import { dureeLisible } from "../lib/focus";
 import { BoutonFocus } from "../composants/BoutonFocus";
 import { Icone } from "../composants/Icone";
@@ -22,36 +22,6 @@ const enHeure = (min: number) => `${String(Math.floor(min / 60)).padStart(2, "0"
 /** Une tâche « en retard » : pas terminée, et échéance ou jour prévu dépassé. */
 export function tacheEnRetard(x: Tache, jour: string): boolean {
   return x.statut !== "termine" && ((!!x.echeance && x.echeance < jour) || (!!x.jour_planifie && x.jour_planifie < jour));
-}
-
-/**
- * Nombre qui glisse jusqu'à sa nouvelle valeur, à la hausse comme à la baisse : lent au départ,
- * rapide au milieu, doux à l'arrivée (courbe standard de Material Design, 600 ms).
- * L'anneau suit le même nombre, donc il bouge en même temps. Sans animation si le réglage le demande.
- */
-function useCompteur(cible: number, duree = 600): number {
-  const [valeur, setValeur] = useState(cible);
-  const depart = useRef(cible);
-  useEffect(() => {
-    const de = depart.current;
-    if (de === cible || moinsDAnimations()) {
-      depart.current = cible;
-      setValeur(cible);
-      return;
-    }
-    const debut = performance.now();
-    let id = 0;
-    const pas = (t: number) => {
-      const p = Math.min(1, (t - debut) / duree);
-      const v = de + (cible - de) * courbeStandard(p);
-      depart.current = v;
-      setValeur(v);
-      if (p < 1) id = requestAnimationFrame(pas);
-    };
-    id = requestAnimationFrame(pas);
-    return () => cancelAnimationFrame(id);
-  }, [cible, duree]);
-  return valeur;
 }
 
 export function Accueil({ onNaviguer }: { onNaviguer: (v: Vue) => void }) {

@@ -81,6 +81,7 @@
   --d-nombre: 600ms; /* pourcentage et anneau (même valeur dans src/pages/Accueil.tsx) */
   --d-barre: 450ms; /* le trait barre la tâche */
   --d-barre-retrait: 250ms; /* le trait se retire : un retour est plus court qu'une arrivée */
+  --d-graphique: 700ms; /* les barres du Bilan montent */
 
   /* Typographie */
   --police-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;

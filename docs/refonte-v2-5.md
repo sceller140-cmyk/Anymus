@@ -55,7 +55,7 @@ soit l'accent choisi.
 | 7 | Caps et jalons : migration 5, formulaires Cap ou Jalon, cap servi par un rituel, conseil au-delà de trois caps, jalon dépassé signalé | fait |
 | 8 | Vues Semaine et Cap : sept colonnes, bac « À planifier », glisser-déposer, Alt + flèches, bouton Mois ; cartes des caps, bloc Rituels, détail d'un cap ; migration 6 (plus de statut « en cours ») ; anciennes pages retirées | fait |
 | 9 | Focus en calque (ex-V3) : calque noir avec anneau or, 25/5, 50/10 ou personnalisé, pause, interruptions déclarées (touche I), pastille réduite (Échap), écran de fin ; lancement au survol d'une tâche, par Ctrl K et par le rail ; temps de focus sur la tâche, le Jour et le cap ; migration 7 | fait |
-| 10 | Bilan et revue de la semaine (remplace la V5) | à faire |
+| 10 | Bilan et revue de la semaine (remplace la V5) : vue Bilan (touche 4) à la place de Statistiques dans le rail, quatre chiffres et leur écart, focus par jour, observations et suggestions, revue en trois écrans, « les trois de la semaine » en tête de la Semaine ; migration 8 | fait |
 | 11 | Finitions Windows et premier lancement | à faire |
 
 Chaque étape : un commit, `npm run build` et `cargo test` passent, les données V1/V2 et
@@ -224,6 +224,69 @@ trois » se choisit dans la vue Jour) et le statut « en cours », retiré à la
   aujourd'hui ») et sur la carte du cap (jalons compris).
 - **Honnêteté** : aucune mesure automatique des réseaux sociaux ni blocage d'applications ; les
   interruptions sont déclarées à la main. La notification Windows de fin arrive à l'étape 11.
+
+## Étape 10 : Bilan et revue de la semaine (fait)
+
+**Données (migration 8, sauvegarde datée avant).** `taches.nb_reports` (entier, 0 par défaut) augmente
+de 1 chaque fois que le jour prévu d'une tâche non terminée est repoussé à un jour plus tard (avancer
+la tâche ou retirer son jour ne compte pas). `objectifs.atteint_le` : quand un jalon passe à
+« atteint » (les jalons déjà atteints reçoivent leur date de dernière modification). Nouvelle table
+`revues_semaine` (`lundi` clé, `faite_le`, `choix` du type `t:12,j:3`). L'export et l'import les
+contiennent ; les anciennes sauvegardes restent lisibles (valeurs par défaut).
+
+**Calculs** (`src-tauri/src/bilan.rs`, tout en local, testés) :
+
+| Chiffre | Règle |
+|---|---|
+| Tâches terminées | tâches terminées dont la date de fin (heure de Douala) tombe dans la semaine |
+| Heures de focus | minutes des sessions de Focus terminées, comptées le jour (Douala) où elles ont commencé |
+| Régularité des rituels | jours cochés ÷ jours attendus, tous rituels confondus ; attendus = fréquence ramenée aux jours écoulés depuis le lundi (ou depuis la création du rituel), comme dans la vue Cap ; un rituel ne compte pas plus de jours que ceux attendus. « Aucun rituel » s'il n'y a rien à tenir |
+| Jalons atteints | jalons dont la date d'atteinte tombe dans la semaine |
+
+Sous chaque chiffre : l'écart avec la semaine précédente (+3, −20 min, +11 pts). La semaine en cours
+s'arrête à aujourd'hui ; une semaine future vaut zéro.
+
+**Observations** (trois au plus, chacune cite ses données ; ce sont des faits, jamais des causes) :
+1. la tâche à faire la plus reportée, si elle l'a été au moins 2 fois (« « Réviser le chapitre 3 »
+   reportée 3 fois ») ; elle vient avec une **suggestion**, affichée à part : la découper ou retirer sa date ;
+2. le rituel le moins tenu de la semaine, s'il avait au moins 2 jours attendus (« Lecture : 2 jours sur
+   5 attendus ») ;
+3. le meilleur créneau de deux heures sur les 28 derniers jours : au moins 5 sessions, et 3 dans ce
+   créneau (« 9 h à 11 h (4 sessions sur 6) ») ;
+4. ce qui arrive la semaine suivante : premier événement, ou jalon à échéance (« Semaine prochaine :
+   Partiels le mercredi 23 décembre »).
+
+Les règles 1 à 3 attendent **7 jours d'usage** (comptés depuis la première trace : tâche créée hors
+exemples, rituel coché, session de Focus ou journée) ; avant, le Bilan affiche « Données insuffisantes ».
+La règle 4 est un fait d'agenda : elle s'affiche dès le début.
+
+**Calcul vérifié à la main** (jeu d'exemple du test `chiffres_verifies_a_la_main`, semaine du lundi 14
+au dimanche 20 décembre 2026, vue le jeudi 17) :
+
+| Donnée | Calcul | Résultat |
+|---|---|---|
+| Tâches : A finie le 13/12 à 23 h 30 UTC (= 14/12 à 0 h 30 à Douala), B le 16/12, C le 09/12, D non finie | A et B dans la semaine | **2** (semaine précédente : C, **1** → écart +1) |
+| Focus : 25 min lundi, 50 min mercredi ; 20 min le 10/12 | 25 + 50 | **75 min** (précédente **20** → +55 min) |
+| Lecture tous les jours, cochée lun., mar., jeu. ; Sport 3 fois par semaine, coché lun., mar., mer. | lun.→jeu. = 4 jours. Lecture : 4 attendus, 3 faits. Sport : arrondi(3 × 4 ÷ 7) = 2 attendus, 3 cochés mais 2 comptés. (3 + 2) ÷ (4 + 2) = 5 ÷ 6 | **83 %** (précédente : 0 sur 7 + 3 → **0 %**) |
+| Jalon J1 atteint le 15/12, J0 le 08/12 | J1 | **1** (précédente **1** → =) |
+| Focus par jour | lun. 25, mar. 0, mer. 50, jeu.→dim. 0 | 25 · 0 · 50 · 0 · 0 · 0 · 0 |
+
+**Vue Bilan** (touche 4, sous un trait dans le rail ; elle prend la place de Statistiques, Budget et
+Focus restent) : flèches pour les semaines passées, quatre chiffres en Instrument Serif qui montent de
+0 à leur valeur à l'arrivée (courbe standard, 600 ms), graphique du focus par jour qui remplit la carte
+(la barre d'aujourd'hui en or, les autres en surface claire ; elles montent en 700 ms), observations
+puis suggestions, étiquetées.
+
+**Revue de la semaine.** Du dimanche 17 h au lundi midi, une carte « Faire la revue » s'affiche en haut
+du Bilan ; le reste du temps, un bouton discret « Revue de la semaine » permet de l'ouvrir quand même.
+Trois écrans : 1. ce qui est fait (cercle or qui se trace, liste qui apparaît une ligne après l'autre) ;
+2. ce qui glisse (tâches en retard ou reportées 2 fois et plus) : « Lundi » (planifiée lundi prochain),
+« Sans date » (retire jour prévu et échéance), « Supprimer », chacun avec Annuler ; 3. jusqu'à trois
+tâches ou jalons pour la semaine qui commence. Enregistré dans `revues_semaine`, relu après
+redémarrage ; affiché en tête de la vue Semaine (« Les trois de la semaine », barrés une fois faits).
+
+Limite connue : « Annuler » après « Lundi » remet la tâche à son jour, mais le report déjà compté
+reste compté (comme pour un glisser-déposer annulé dans la Semaine).
 
 ## Retour de Clive du 24/12 : animations du pourcentage et de la tâche barrée
 

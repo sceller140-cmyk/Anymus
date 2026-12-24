@@ -1,6 +1,7 @@
 //! Partie native d'Anymus : ouvre la base SQLite au démarrage et expose
 //! des commandes que l'interface (React) appelle avec `invoke`.
 
+mod bilan;
 mod db;
 mod export;
 mod focus;
@@ -274,6 +275,24 @@ fn focus_totaux(etat: State<Etat>, jour: String) -> Res<TotauxFocus> {
 }
 
 #[tauri::command]
+fn bilan_lire(etat: State<Etat>, jour: String) -> Res<bilan::Bilan> {
+    avec(&etat, |c| {
+        let aujourdhui = jours::aujourdhui(c)?;
+        bilan::bilan(c, &jour, &aujourdhui)
+    })
+}
+
+#[tauri::command]
+fn revue_lire(etat: State<Etat>, lundi: String) -> Res<Option<bilan::Revue>> {
+    avec(&etat, |c| bilan::lire_revue(c, &lundi))
+}
+
+#[tauri::command]
+fn revue_enregistrer(etat: State<Etat>, lundi: String, choix: Vec<String>) -> Res<bilan::Revue> {
+    avec(&etat, |c| bilan::enregistrer_revue(c, &lundi, &choix))
+}
+
+#[tauri::command]
 fn parametres_lire(etat: State<Etat>) -> Res<BTreeMap<String, String>> {
     avec(&etat, |c| modele::lire_parametres(c))
 }
@@ -370,6 +389,9 @@ pub fn run() {
             focus_interruption,
             focus_terminer,
             focus_totaux,
+            bilan_lire,
+            revue_lire,
+            revue_enregistrer,
             parametres_lire,
             parametre_definir,
             demo_compter,

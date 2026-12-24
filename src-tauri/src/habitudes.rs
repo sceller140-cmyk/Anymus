@@ -96,7 +96,7 @@ fn verifier_cap(conn: &Connection, cap_id: Option<i64>) -> Result<(), String> {
 // ---------- Calculs ----------
 
 /// Nombre de jours attendus sur `jours` jours écoulés pour une fréquence donnée.
-fn attendus(jours_par_semaine: i64, jours: i64) -> i64 {
+pub fn attendus(jours_par_semaine: i64, jours: i64) -> i64 {
     if jours <= 0 {
         return 0;
     }

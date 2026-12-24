@@ -49,6 +49,9 @@ pub struct Objectif {
     pub important: bool,
     pub cree_le: String,
     pub modifie_le: String,
+    /// Quand le statut est passé à « atteint » (V2.5, étape 10). Absent des sauvegardes plus anciennes.
+    #[serde(default)]
+    pub atteint_le: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -139,7 +142,7 @@ pub fn valider_objectif(s: &SaisieObjectif) -> Result<SaisieObjectif, String> {
 }
 
 const COLONNES: &str = "id, parent_id, niveau, titre, description, date_debut, date_fin, statut,
-                        progression_manuelle, important, cree_le, modifie_le, type";
+                        progression_manuelle, important, cree_le, modifie_le, type, atteint_le";
 
 fn ligne_objectif(r: &Row) -> rusqlite::Result<Objectif> {
     Ok(Objectif {
@@ -156,6 +159,7 @@ fn ligne_objectif(r: &Row) -> rusqlite::Result<Objectif> {
         cree_le: r.get(10)?,
         modifie_le: r.get(11)?,
         type_: r.get(12)?,
+        atteint_le: r.get(13)?,
     })
 }
 
@@ -314,8 +318,9 @@ pub fn creer_objectif(conn: &Connection, saisie: &SaisieObjectif) -> Result<Obje
     conn.execute(
         &format!(
             "INSERT INTO objectifs (parent_id, type, niveau, titre, description, date_debut, date_fin, statut,
-                                    progression_manuelle, important, cree_le, modifie_le)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, {SQL_MAINTENANT}, {SQL_MAINTENANT})"
+                                    progression_manuelle, important, cree_le, modifie_le, atteint_le)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, {SQL_MAINTENANT}, {SQL_MAINTENANT},
+                     CASE WHEN ?8 = 'atteint' THEN {SQL_MAINTENANT} END)"
         ),
         params![
             s.parent_id, s.type_, s.niveau, s.titre, s.description, s.date_debut, s.date_fin, s.statut,
@@ -338,7 +343,8 @@ pub fn modifier_objectif(conn: &Connection, id: i64, saisie: &SaisieObjectif) ->
         &format!(
             "UPDATE objectifs SET parent_id = ?1, type = ?2, niveau = ?3, titre = ?4, description = ?5,
                     date_debut = ?6, date_fin = ?7, statut = ?8, progression_manuelle = ?9,
-                    important = ?10, modifie_le = {SQL_MAINTENANT}
+                    important = ?10, modifie_le = {SQL_MAINTENANT},
+                    atteint_le = CASE WHEN ?8 = 'atteint' THEN COALESCE(atteint_le, {SQL_MAINTENANT}) END
              WHERE id = ?11"
         ),
         params![

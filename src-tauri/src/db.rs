@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 7;
+pub const VERSION_SCHEMA: i32 = 8;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
@@ -87,6 +87,11 @@ pub const SQL_CAP_DEPUIS_OBJECTIF_LONG_TERME: &str = sql_cap_depuis_objectif_lon
 /// Le statut « en cours » n'est plus utilisé depuis la vue Semaine (V2.5, étape 8) : ces tâches
 /// repassent « à faire ». La contrainte de la table l'accepte toujours (anciennes sauvegardes).
 /// Utilisée par la migration 6 et par l'import JSON.
+/// Date d'atteinte d'un jalon : à défaut de mieux, sa dernière modification (migration 8 et import
+/// d'une sauvegarde plus ancienne).
+pub const SQL_DATE_ATTEINTE: &str =
+    "UPDATE objectifs SET atteint_le = modifie_le WHERE statut = 'atteint' AND atteint_le IS NULL;";
+
 pub const SQL_EN_COURS_VERS_A_FAIRE: &str = "UPDATE taches SET statut = 'a_faire' WHERE statut = 'en_cours';";
 
 /// Migrations, dans l'ordre. La migration d'indice 0 amène le schéma en version 1, etc.
@@ -246,6 +251,19 @@ const MIGRATIONS: &[&str] = &[
             resultat TEXT CHECK (resultat IN ('terminee', 'arretee'))
         );",
         "CREATE INDEX sessions_focus_tache ON sessions_focus(tache_id);"
+    ),
+    // Version 8 (V2.5, étape 10) : Bilan et revue de la semaine. Nombre de reports d'une tâche
+    // (jour prévu repoussé à plus tard), date d'atteinte d'un jalon, et revues de la semaine
+    // (les trois choisis pour la semaine qui commence ce lundi : « t:12 » tâche, « j:3 » jalon).
+    concat!(
+        "ALTER TABLE taches ADD COLUMN nb_reports INTEGER NOT NULL DEFAULT 0;
+         ALTER TABLE objectifs ADD COLUMN atteint_le TEXT;
+         UPDATE objectifs SET atteint_le = modifie_le WHERE statut = 'atteint' AND atteint_le IS NULL;
+         CREATE TABLE revues_semaine (
+            lundi TEXT PRIMARY KEY,
+            faite_le TEXT,
+            choix TEXT NOT NULL DEFAULT ''
+         );"
     ),
 ];
 

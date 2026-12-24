@@ -1,5 +1,6 @@
-// Rail de navigation (V2.5) : l'anneau Orbite en haut, l'échelle Jour → Semaine → Cap,
-// puis Focus (qui ouvre son calque), les modules à venir, et le rond des Réglages en bas.
+// Rail de navigation (V2.5) : l'anneau Orbite en haut, l'échelle Jour → Semaine → Cap, puis Bilan
+// sous un trait (il regarde en arrière), Focus (qui ouvre son calque), Budget « bientôt », et le rond
+// des Réglages en bas.
 import { useApp } from "../contexte";
 import { ECHELLE, MODULES_A_VENIR, type ModuleAVenir, type Vue } from "../navigation";
 import { Icone } from "./Icone";
@@ -36,6 +37,19 @@ export function Rail({ vue, onChoisir, onCapture }: { vue: Vue; onChoisir: (v: V
           </li>
         ))}
       </ol>
+
+      <span className="rail-trait" aria-hidden="true" />
+
+      <button
+        className={`echelle-vue vue-bilan${vue === "bilan" ? " actif" : ""}`}
+        onClick={() => onChoisir("bilan")}
+        aria-current={vue === "bilan" ? "page" : undefined}
+        aria-label={n.vueAvecTouche(n.vues.bilan, 4)}
+        title={n.vueAvecTouche(n.vues.bilan, 4)}
+      >
+        <span className="echelle-pastille" aria-hidden="true" />
+        <span className="echelle-libelle">{n.vues.bilan}</span>
+      </button>
 
       <span className="rail-trait" aria-hidden="true" />
 

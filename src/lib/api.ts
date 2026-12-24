@@ -29,6 +29,7 @@ export interface Tache {
   heure_fin: string | null;
   duree_estimee_min: number | null;
   rang_du_jour: number | null; // 1 à 3 : place parmi « les trois »
+  nb_reports: number; // jour prévu repoussé à plus tard (étape 10)
 }
 
 export interface SaisieTache {
@@ -129,6 +130,7 @@ export interface Objectif {
   important: boolean;
   cree_le: string;
   modifie_le: string;
+  atteint_le: string | null;
   // Calculés par la partie Rust :
   etapes: Etape[];
   progression: number;
@@ -186,6 +188,40 @@ export interface SaisieHabitude {
 }
 
 export type Parametres = Record<string, string>;
+
+/** Bilan de la semaine (étape 10), calculé par la partie Rust (src-tauri/src/bilan.rs). */
+export interface Chiffres {
+  taches_terminees: number;
+  focus_min: number;
+  regularite: number | null; // % ; null : aucun rituel à tenir
+  jalons_atteints: number;
+}
+
+export type Observation =
+  | { regle: "reportee"; titre: string; fois: number }
+  | { regle: "rituel"; nom: string; faits: number; attendus: number }
+  | { regle: "creneau"; debut_h: number; fin_h: number; sessions: number; total: number }
+  | { regle: "semaine_prochaine"; titre: string; date: string };
+
+export type Suggestion = { regle: "decouper"; titre: string };
+
+export interface Bilan {
+  lundi: string;
+  chiffres: Chiffres;
+  precedente: Chiffres;
+  focus_par_jour: number[];
+  jours_usage: number;
+  donnees_suffisantes: boolean;
+  observations: Observation[];
+  suggestions: Suggestion[];
+}
+
+/** Revue de la semaine : les trois choisis (« t:12 » tâche, « j:3 » jalon) pour la semaine de ce lundi. */
+export interface Revue {
+  lundi: string;
+  faite_le: string | null;
+  choix: string[];
+}
 
 /** Session de Focus (étape 9). Horodatages UTC « AAAA-MM-JJTHH:MM:SSZ ». */
 export interface SessionFocus {
@@ -253,6 +289,10 @@ export const api = {
   focusInterruption: (id: number, note: string) => invoke<SessionFocus>("focus_interruption", { id, note }),
   focusTerminer: (id: number, resultat: "terminee" | "arretee") => invoke<SessionFocus>("focus_terminer", { id, resultat }),
   focusTotaux: (jour: string) => invoke<TotauxFocus>("focus_totaux", { jour }),
+
+  bilan: (jour: string) => invoke<Bilan>("bilan_lire", { jour }),
+  revueLire: (lundi: string) => invoke<Revue | null>("revue_lire", { lundi }),
+  revueEnregistrer: (lundi: string, choix: string[]) => invoke<Revue>("revue_enregistrer", { lundi, choix }),
 
   parametres: () => invoke<Parametres>("parametres_lire"),
   definirParametre: (cle: string, valeur: string) => invoke<void>("parametre_definir", { cle, valeur }),

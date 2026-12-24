@@ -116,6 +116,9 @@ pub struct Tache {
     /// Place parmi « les trois » du jour planifié (1 à 3).
     #[serde(default)]
     pub rang_du_jour: Option<i64>,
+    /// Nombre de fois où le jour prévu a été repoussé à plus tard (V2.5, étape 10).
+    #[serde(default)]
+    pub nb_reports: i64,
 }
 
 /// Ce que l'interface envoie pour créer ou modifier une tâche.
@@ -237,7 +240,7 @@ fn verifier_objectif_lie(conn: &Connection, s: &SaisieTache) -> Result<(), Strin
 
 const COLONNES_TACHE: &str = "id, titre, description, priorite, echeance, categorie, statut, position,
                               cree_le, modifie_le, termine_le, demo, objectif_id,
-                              jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour";
+                              jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour, nb_reports";
 
 fn ligne_tache(r: &Row) -> rusqlite::Result<Tache> {
     Ok(Tache {
@@ -259,6 +262,7 @@ fn ligne_tache(r: &Row) -> rusqlite::Result<Tache> {
         heure_fin: r.get(15)?,
         duree_estimee_min: r.get(16)?,
         rang_du_jour: r.get(17)?,
+        nb_reports: r.get(18)?,
     })
 }
 
@@ -331,6 +335,11 @@ pub fn modifier_tache(conn: &Connection, id: i64, saisie: &SaisieTache) -> Resul
     } else {
         (position_en_fin(conn, &s.statut)?, "NULL")
     };
+    // Un jour prévu repoussé à plus tard compte comme un report (pour le Bilan).
+    let report = match (&avant.jour_planifie, &s.jour_planifie) {
+        (Some(a), Some(b)) if b > a && avant.statut != "termine" => 1,
+        _ => 0,
+    };
     // Une tâche modifiée par l'utilisateur n'est plus une donnée d'exemple.
     conn.execute(
         &format!(
@@ -338,12 +347,12 @@ pub fn modifier_tache(conn: &Connection, id: i64, saisie: &SaisieTache) -> Resul
                     categorie = ?5, statut = ?6, position = ?7, modifie_le = {SQL_MAINTENANT},
                     termine_le = {termine_sql}, demo = 0, objectif_id = ?9,
                     jour_planifie = ?10, heure_debut = ?11, heure_fin = ?12, duree_estimee_min = ?13,
-                    rang_du_jour = ?14
+                    rang_du_jour = ?14, nb_reports = nb_reports + ?15
              WHERE id = ?8"
         ),
         params![
             s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, id, s.objectif_id,
-            s.jour_planifie, s.heure_debut, s.heure_fin, s.duree_estimee_min, s.rang_du_jour
+            s.jour_planifie, s.heure_debut, s.heure_fin, s.duree_estimee_min, s.rang_du_jour, report
         ],
     )
     .map_err(|e| e.to_string())?;

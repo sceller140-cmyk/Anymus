@@ -3297,3 +3297,382 @@ select:hover {
 .case-ronde.cochee:hover {
   filter: brightness(1.08);
 }
+
+
+/* ---------- Bilan (V2.5, étape 10) ---------- */
+
+/* Bilan dans le rail : sous un trait, à part de l'échelle Jour → Semaine → Cap. */
+.echelle-vue.vue-bilan {
+  height: 56px;
+  width: 100%;
+}
+
+.echelle-vue.vue-bilan.actif .echelle-pastille {
+  background: var(--degrade-accent);
+  border-color: transparent;
+}
+
+.bilan .barre-agenda {
+  margin-bottom: 1.25rem;
+}
+
+.bilan-revue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.bilan-revue h3,
+.bilan-graphique h3,
+.bilan-observations h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
+
+.bilan-revue p {
+  margin: 0;
+}
+
+.bilan-chiffres {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.bilan-chiffre {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 18px 20px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.bilan-chiffre-valeur {
+  font-family: var(--police-titre);
+  font-size: 44px;
+  line-height: 1.05;
+  color: var(--texte);
+  font-variant-numeric: tabular-nums;
+}
+
+.bilan-chiffre-vide {
+  color: var(--texte-pale);
+}
+
+.bilan-chiffre-libelle {
+  color: var(--texte-doux);
+  font-size: 13px;
+}
+
+.bilan-chiffre-ecart {
+  font-size: 12px;
+}
+
+/* Le graphique occupe la largeur et la hauteur disponibles. */
+.bilan-graphique {
+  display: flex;
+  flex-direction: column;
+  min-height: 260px;
+  height: clamp(260px, 38vh, 420px);
+  margin-bottom: 1.25rem;
+}
+
+.bilan-barres {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  min-height: 0;
+}
+
+.bilan-colonne {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.bilan-barre-valeur {
+  height: 18px;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.bilan-barre-zone {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  min-height: 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.bilan-barre {
+  width: 100%;
+  min-height: 0;
+  border-radius: 6px 6px 2px 2px;
+  background: var(--surface-3);
+  transition: height var(--d-graphique) var(--courbe-standard), background var(--d-survol);
+}
+
+.bilan-colonne:hover .bilan-barre {
+  background: color-mix(in srgb, var(--texte) 16%, transparent);
+}
+
+.bilan-colonne.aujourdhui .bilan-barre {
+  background: var(--degrade-accent);
+}
+
+.bilan-barre-jour {
+  margin-top: 6px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--texte-doux);
+}
+
+.bilan-colonne.aujourdhui .bilan-barre-jour {
+  color: var(--accent);
+}
+
+.bilan-colonne.a-venir .bilan-barre-jour {
+  color: var(--texte-pale);
+}
+
+.bilan-observations ul {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bilan-observation {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.bilan-etiquette {
+  flex: none;
+  min-width: 86px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-pale);
+}
+
+.bilan-observation.suggestion .bilan-etiquette {
+  color: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .bilan-chiffres {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Revue de la semaine */
+.revue {
+  padding: 0.4rem 1.4rem 1.2rem;
+}
+
+.revue-etape {
+  margin: 0 0 12px;
+  font-size: 12px;
+}
+
+.revue-ecran {
+  min-height: 220px;
+  max-height: 55vh;
+  overflow: auto;
+  animation: fondu 210ms var(--courbe-standard);
+}
+
+.revue-bravo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+/* Petite célébration : le cercle se trace, puis la coche. */
+.revue-bravo-cercle,
+.revue-bravo-coche {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.revue-bravo-cercle {
+  stroke-dasharray: 107;
+  stroke-dashoffset: 107;
+  animation: trace 600ms var(--courbe-standard) forwards;
+}
+
+.revue-bravo-coche {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: trace 350ms var(--courbe-standard) 450ms forwards;
+}
+
+@keyframes trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.revue-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.revue-fait {
+  padding: 6px 10px;
+  border-radius: var(--rayon-bouton);
+  background: var(--surface-2);
+  color: var(--texte-doux);
+  animation: apparition 300ms var(--courbe-standard) both;
+  animation-delay: calc(var(--i) * 50ms + 300ms);
+}
+
+.revue-glisse {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: var(--rayon-bouton);
+  transition: background var(--d-survol);
+}
+
+.revue-glisse:hover {
+  background: var(--surface-2);
+}
+
+.revue-glisse-texte {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.revue-glisse-texte .texte-pale {
+  font-size: 12px;
+}
+
+.revue-actions {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.revue-actions .bouton {
+  padding: 0.3rem 0.65rem;
+  font-size: 12.5px;
+}
+
+.revue-choix label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--rayon-bouton);
+  cursor: pointer;
+  transition: background var(--d-survol);
+}
+
+.revue-choix label:hover {
+  background: var(--surface-2);
+}
+
+.revue-choix label.choisi {
+  background: var(--accent-doux);
+}
+
+.revue-choix input {
+  accent-color: var(--accent);
+}
+
+.revue-jour {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.revue-genre {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.revue-pied {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+/* Les trois de la semaine, en tête de la vue Semaine */
+.les-trois {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: -4px 0 14px;
+  padding: 10px 14px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+}
+
+.les-trois ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: trois;
+  min-width: 0;
+}
+
+.les-trois li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  counter-increment: trois;
+}
+
+.les-trois li::before {
+  content: counter(trois);
+  font-family: var(--police-titre);
+  font-size: 17px;
+  color: var(--accent);
+}
+
+.les-trois li.fait .texte-barrable {
+  color: var(--texte-pale);
+}
+
+.les-trois li.fait .trait-barre {
+  background-size: 100% 1px;
+}
+
+.revue-traitee {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--texte-pale);
+  animation: fondu 210ms var(--courbe-standard);
+}

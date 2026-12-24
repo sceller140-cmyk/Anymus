@@ -1,6 +1,6 @@
 // Structure de l'application (V2.5) : rail de navigation + vue choisie.
 // Jour (vue Jour), Semaine (planification de la semaine et grille du mois), Cap (caps, jalons et rituels).
-// Focus, Budget et Statistiques restent dans le rail avec leur page « bientôt » (choix de Clive).
+// Bilan (étape 10) regarde la semaine en arrière. Focus est un calque ; Budget garde sa page « bientôt ».
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./styles/variables.css";
 import "./App.css";
@@ -17,6 +17,7 @@ import { changerAvecZoom } from "./lib/transition";
 import { Accueil } from "./pages/Accueil";
 import { Semaine } from "./pages/Semaine";
 import { Cap } from "./pages/Cap";
+import { Bilan } from "./pages/Bilan";
 import { Parametres } from "./pages/Parametres";
 import { BientotDisponible } from "./pages/BientotDisponible";
 
@@ -64,15 +65,15 @@ function Coquille() {
     return () => window.removeEventListener("keydown", surTouche);
   }, []);
 
-  // Touches 1, 2, 3 : Jour, Semaine, Cap (hors champ de saisie et hors fenêtre ouverte).
+  // Touches 1, 2, 3, 4 : Jour, Semaine, Cap, Bilan (hors champ de saisie et hors fenêtre ouverte).
   useEffect(() => {
     const surTouche = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey || e.repeat || dansUnChamp(e.target)) return;
       if (document.querySelector(".modale-fond, .capture-fond, .focus-calque")) return;
-      const i = ["1", "2", "3"].indexOf(e.key);
+      const i = ["1", "2", "3", "4"].indexOf(e.key);
       if (i >= 0) {
         e.preventDefault();
-        aller({ vue: ECHELLE[i] });
+        aller({ vue: i === 3 ? "bilan" : ECHELLE[i] });
       }
     };
     window.addEventListener("keydown", surTouche);
@@ -88,8 +89,10 @@ function Coquille() {
     case "cap":
       vue = <Cap />;
       break;
+    case "bilan":
+      vue = <Bilan />;
+      break;
     case "budget":
-    case "statistiques":
       vue = <BientotDisponible page={etat.vue} version={MODULES_A_VENIR[etat.vue]} />;
       break;
     case "parametres":

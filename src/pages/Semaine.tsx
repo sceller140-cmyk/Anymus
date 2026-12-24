@@ -1,9 +1,9 @@
 // Vue Semaine (V2.5, étape 8) : sept colonnes du lundi au dimanche, un bac « À planifier » à gauche,
 // glisser-déposer avec les pointer events (sans bibliothèque), Alt + flèches au clavier, et un bouton
 // « Mois » qui affiche la grille mensuelle (ex-page Agenda). Remplace les pages Tâches et Agenda.
-import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useApp } from "../contexte";
-import { PRIORITES, type Evenement, type Priorite, type Tache } from "../lib/api";
+import { api, PRIORITES, type Evenement, type Priorite, type Tache } from "../lib/api";
 import { useDonnees } from "../magasin";
 import { ajouterJours, ajouterMois, debutSemaine, formaterDateCourte, formaterJour, formaterMois } from "../lib/dates";
 import { nommerJour } from "../lib/capture";
@@ -16,6 +16,46 @@ import { useFocus } from "../focus";
 import { dureeLisible } from "../lib/focus";
 
 const CHARGE_MAX_MIN = 8 * 60;
+
+/** « Les trois de la semaine » choisis pendant la revue (étape 10), relus quand la semaine change. */
+function LesTrois({ lundi }: { lundi: string }) {
+  const { t } = useApp();
+  const { taches, objectifs } = useDonnees();
+  const [choix, setChoix] = useState<string[]>([]);
+  useEffect(() => {
+    let vivant = true;
+    api.revueLire(lundi).then((r) => vivant && setChoix(r?.choix ?? [])).catch(() => vivant && setChoix([]));
+    return () => {
+      vivant = false;
+    };
+  }, [lundi]);
+  // Un choix dont la tâche ou le jalon a été supprimé depuis est simplement ignoré.
+  const elements = choix.flatMap((c) => {
+    const [genre, id] = [c[0], Number(c.slice(2))];
+    if (genre === "t") {
+      const x = taches.find((y) => y.id === id);
+      return x ? [{ cle: c, titre: x.titre, fait: x.statut === "termine", jalon: false }] : [];
+    }
+    const o = objectifs.find((y) => y.id === id);
+    return o ? [{ cle: c, titre: o.titre, fait: o.statut === "atteint", jalon: true }] : [];
+  });
+  if (!elements.length) return null;
+  return (
+    <section className="les-trois" aria-label={t.bilan.lesTrois}>
+      <span className="intitule">{t.bilan.lesTrois}</span>
+      <ol>
+        {elements.map((e) => (
+          <li key={e.cle} className={e.fait ? "fait" : ""}>
+            {e.jalon && <span className="revue-genre">{t.bilan.revue.jalon}</span>}
+            <span className="texte-barrable">
+              <span className="trait-barre">{e.titre}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
 const SEUIL_GLISSER_PX = 5;
 
 /** Minutes d'un événement (0 sans heure de fin). */
@@ -272,6 +312,8 @@ export function Semaine({ onCapturer }: { onCapturer: (jour: string) => void }) 
             <h2 className="titre-periode">{s.du(formaterDateCourte(jours[0], t.locale), formaterDateCourte(jours[6], t.locale))}</h2>
             <span className="aide-clavier texte-pale">{s.aideClavier}</span>
           </div>
+
+          <LesTrois lundi={lundi} />
 
           <div className="semaine-corps">
             <aside className={`bac${glisse?.cible === "" ? " visee" : ""}`} data-depot="">
