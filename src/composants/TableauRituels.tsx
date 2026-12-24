@@ -1,4 +1,6 @@
-// Habitudes (V2) : suivi quotidien sur une semaine, séries, taux de réussite, calendrier de régularité, historique.
+// Tableau des rituels (ex-page Habitudes) : suivi sur une semaine, séries, taux de réussite, calendrier de
+// régularité, historique. Utilisé par la vue Cap (V2.5, étape 8) pour les rituels sans cap et dans le
+// détail d'un cap pour ses rituels.
 // Les jours sont des dates locales AAAA-MM-JJ (heure du Cameroun) ; les calculs de séries et de taux
 // sont faits côté Rust (src-tauri/src/habitudes.rs).
 import { useState } from "react";
@@ -6,12 +8,19 @@ import { useApp } from "../contexte";
 import { type Habitude } from "../lib/api";
 import { useDonnees } from "../magasin";
 import { ajouterJours, debutSemaine, formaterDateCourte, formaterJour } from "../lib/dates";
-import { FormulaireHabitude } from "../composants/FormulaireHabitude";
-import { Icone } from "../composants/Icone";
+import { FormulaireHabitude } from "./FormulaireHabitude";
+import { Icone } from "./Icone";
 
-export function Habitudes() {
+interface PropsTableau {
+  habitudes: Habitude[];
+  titre: string;
+  /** Cap proposé pour un nouveau rituel créé ici. */
+  capInitial?: number;
+}
+
+export function TableauRituels({ habitudes, titre, capInitial }: PropsTableau) {
   const { t } = useApp();
-  const { habitudes, jour, cocherHabitude, recharger, supprimer } = useDonnees();
+  const { jour, cocherHabitude, recharger, supprimer } = useDonnees();
   const [lundi, setLundi] = useState(() => debutSemaine(jour));
   const [ouverts, setOuverts] = useState<Set<number>>(new Set());
   const [edition, setEdition] = useState<{ habitude?: Habitude } | null>(null);
@@ -22,23 +31,16 @@ export function Habitudes() {
   const faitesAujourdhui = habitudes.filter((x) => x.validations.includes(jour)).length;
 
   return (
-    <div className="page habitudes">
-      <header className="page-entete">
-        <h1>{h.titre}</h1>
-        <button className="bouton bouton-principal" onClick={() => setEdition({})}>
+    <section className="habitudes bloc-rituels">
+      <header className="bloc-entete">
+        <h2>{titre}</h2>
+        <button className="bouton" onClick={() => setEdition({})}>
           <Icone nom="plus" taille={16} /> {h.nouvelle}
         </button>
       </header>
 
       {habitudes.length === 0 ? (
-        <div className="etat-vide carte">
-          <Icone nom="habitudes" taille={36} />
-          <h2>{h.vide}</h2>
-          <p className="texte-doux">{h.videTexte}</p>
-          <button className="bouton bouton-principal" onClick={() => setEdition({})}>
-            <Icone nom="plus" taille={16} /> {h.nouvelle}
-          </button>
-        </div>
+        <p className="texte-doux petit">{h.videTexte}</p>
       ) : (
         <>
           <div className="barre-agenda">
@@ -107,6 +109,7 @@ export function Habitudes() {
       {edition && (
         <FormulaireHabitude
           habitude={edition.habitude}
+          capInitial={capInitial}
           onFermer={() => setEdition(null)}
           onEnregistre={() => {
             setEdition(null);
@@ -114,8 +117,7 @@ export function Habitudes() {
           }}
         />
       )}
-
-    </div>
+    </section>
   );
 }
 

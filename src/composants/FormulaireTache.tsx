@@ -15,6 +15,8 @@ interface Props {
   jourInitial?: string;
   onFermer: () => void;
   onEnregistre: (t: Tache) => void;
+  /** Bouton Supprimer (avec Annuler) dans le pied, pour une tâche existante. */
+  onSupprimer?: (t: Tache) => void;
 }
 
 export function FormulaireTache({
@@ -26,6 +28,7 @@ export function FormulaireTache({
   jourInitial,
   onFermer,
   onEnregistre,
+  onSupprimer,
 }: Props) {
   const { t, messageErreur } = useApp();
   const [saisie, setSaisie] = useState<SaisieTache>(() => ({
@@ -105,7 +108,8 @@ export function FormulaireTache({
             <label className="champ">
               <span>{c.statut}</span>
               <select value={saisie.statut} onChange={(e) => maj("statut", e.target.value as Statut)}>
-                {STATUTS.map((s) => (
+                {/* « En cours » n'est plus proposé depuis la vue Semaine (étape 8). */}
+                {STATUTS.filter((s) => s !== "en_cours" || saisie.statut === "en_cours").map((s) => (
                   <option key={s} value={s}>
                     {t.taches.colonnes[s]}
                   </option>
@@ -221,6 +225,11 @@ export function FormulaireTache({
           )}
         </div>
         <footer className="modale-pied">
+          {tache && onSupprimer && (
+            <button type="button" className="bouton bouton-danger-discret pousse-gauche" onClick={() => onSupprimer(tache)}>
+              {t.commun.supprimer}
+            </button>
+          )}
           <button type="button" className="bouton" onClick={onFermer}>
             {t.commun.annuler}
           </button>

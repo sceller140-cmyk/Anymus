@@ -1,6 +1,6 @@
 // Structure de l'application (V2.5) : rail de navigation + vue choisie.
-// Jour = Accueil ; Semaine = Tâches et Agenda ; Cap = Objectifs et Habitudes (regroupement
-// temporaire, les vues seront refaites aux étapes 5, 7 et 8 de la refonte).
+// Jour (vue Jour), Semaine (planification de la semaine et grille du mois), Cap (caps, jalons et rituels).
+// Focus, Budget et Statistiques restent dans le rail avec leur page « bientôt » (choix de Clive).
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./styles/variables.css";
 import "./App.css";
@@ -10,30 +10,16 @@ import { BarresAnnuler } from "./composants/BarresAnnuler";
 import { Silhouettes } from "./composants/Silhouettes";
 import { Rail } from "./composants/Rail";
 import { Capture } from "./composants/Capture";
-import { Onglets } from "./composants/Onglets";
-import {
-  ECHELLE,
-  HORIZON,
-  MODULES_A_VENIR,
-  destination,
-  type OngletCap,
-  type OngletSemaine,
-  type Page,
-  type Vue,
-} from "./navigation";
+import { ECHELLE, HORIZON, MODULES_A_VENIR, type Vue } from "./navigation";
 import { changerAvecZoom } from "./lib/transition";
 import { Accueil } from "./pages/Accueil";
-import { Taches } from "./pages/Taches";
-import { Agenda } from "./pages/Agenda";
-import { Objectifs } from "./pages/Objectifs";
-import { Habitudes } from "./pages/Habitudes";
+import { Semaine } from "./pages/Semaine";
+import { Cap } from "./pages/Cap";
 import { Parametres } from "./pages/Parametres";
 import { BientotDisponible } from "./pages/BientotDisponible";
 
 interface Etat {
   vue: Vue;
-  semaine: OngletSemaine;
-  cap: OngletCap;
 }
 
 /** Vrai si la frappe vise un champ de saisie (les touches 1, 2, 3 y gardent leur sens). */
@@ -44,9 +30,9 @@ function dansUnChamp(cible: EventTarget | null): boolean {
 }
 
 function Coquille() {
-  const { pret, t, notifications } = useApp();
+  const { pret, notifications } = useApp();
   const { charge } = useDonnees();
-  const [etat, setEtat] = useState<Etat>({ vue: "jour", semaine: "taches", cap: "objectifs" });
+  const [etat, setEtat] = useState<Etat>({ vue: "jour" });
   const contenu = useRef<HTMLElement>(null);
   const vueActuelle = useRef(etat.vue);
   vueActuelle.current = etat.vue;
@@ -60,8 +46,9 @@ function Coquille() {
     });
   }, []);
 
-  const naviguer = useCallback((p: Page) => aller(destination(p)), [aller]);
-  const [capture, setCapture] = useState(false);
+  const naviguer = useCallback((v: Vue) => aller({ vue: v }), [aller]);
+  // Capture Ctrl K : fermée (null), ou ouverte avec éventuellement un jour déjà choisi.
+  const [capture, setCapture] = useState<{ jour?: string } | null>(null);
 
   // Ctrl K : capture rapide (pas par-dessus une fenêtre déjà ouverte).
   useEffect(() => {
@@ -69,7 +56,7 @@ function Coquille() {
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "k") return;
       e.preventDefault();
       if (document.querySelector(".modale-fond")) return;
-      setCapture((o) => !o);
+      setCapture((o) => (o ? null : {}));
     };
     window.addEventListener("keydown", surTouche);
     return () => window.removeEventListener("keydown", surTouche);
@@ -90,41 +77,14 @@ function Coquille() {
     return () => window.removeEventListener("keydown", surTouche);
   }, [aller]);
 
-  const n = t.navigation;
   let vue;
   if (!pret || !charge) vue = <Silhouettes />;
   else switch (etat.vue) {
     case "semaine":
-      vue = (
-        <>
-          <Onglets
-            libelle={n.vues.semaine}
-            onglets={[
-              { id: "taches", nom: t.nav.taches },
-              { id: "agenda", nom: t.nav.agenda },
-            ]}
-            actif={etat.semaine}
-            onChoisir={(o) => setEtat((e) => ({ ...e, semaine: o }))}
-          />
-          {etat.semaine === "taches" ? <Taches /> : <Agenda />}
-        </>
-      );
+      vue = <Semaine onCapturer={(jour) => setCapture({ jour })} />;
       break;
     case "cap":
-      vue = (
-        <>
-          <Onglets
-            libelle={n.vues.cap}
-            onglets={[
-              { id: "objectifs", nom: t.nav.objectifs },
-              { id: "habitudes", nom: t.nav.habitudes },
-            ]}
-            actif={etat.cap}
-            onChoisir={(o) => setEtat((e) => ({ ...e, cap: o }))}
-          />
-          {etat.cap === "objectifs" ? <Objectifs /> : <Habitudes />}
-        </>
-      );
+      vue = <Cap />;
       break;
     case "focus":
     case "budget":
@@ -140,11 +100,16 @@ function Coquille() {
 
   return (
     <div className="app">
-      <Rail vue={etat.vue} onChoisir={(v) => aller({ vue: v })} onCapture={() => setCapture(true)} />
+      <Rail vue={etat.vue} onChoisir={(v) => aller({ vue: v })} onCapture={() => setCapture({})} />
       <main className="contenu" ref={contenu}>
         {vue}
       </main>
-      <Capture ouverte={capture && pret && charge} onFermer={() => setCapture(false)} onAller={aller} />
+      <Capture
+        ouverte={!!capture && pret && charge}
+        jourInitial={capture?.jour}
+        onFermer={() => setCapture(null)}
+        onAller={aller}
+      />
       <BarresAnnuler />
       <div className="notifications" aria-live="polite">
         {notifications.map((x) => (

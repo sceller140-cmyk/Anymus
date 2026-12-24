@@ -1,141 +1,14 @@
-// Objectifs (V2.5, étape 7) : des caps et leurs jalons datés, étapes, tâches liées, progression.
-import { useEffect, useMemo, useState } from "react";
+// Carte d'un objectif (cap ou jalon) : titre, progression, étapes, tâches liées.
+// Utilisée par le détail d'un cap dans la vue Cap (V2.5, étape 8 ; vient de l'ancienne page Objectifs).
+import { useEffect, useState } from "react";
 import { useApp } from "../contexte";
-import { type Etape, type Objectif, type Tache, type TypeObjectif } from "../lib/api";
+import { type Etape, type Objectif, type Tache } from "../lib/api";
 import { useDonnees } from "../magasin";
 import { formaterJour } from "../lib/dates";
-import { FormulaireObjectif } from "../composants/FormulaireObjectif";
-import { FormulaireTache } from "../composants/FormulaireTache";
-import { Icone } from "../composants/Icone";
+import { Icone } from "./Icone";
 
-const actif = (o: Objectif) => o.statut === "en_cours" || o.statut === "en_pause";
-
-export function Objectifs() {
-  const { t } = useApp();
-  const { objectifs, taches, recharger, supprimer, jour } = useDonnees();
-  const [filtreNiveau, setFiltreNiveau] = useState<TypeObjectif | "">("");
-  const [afficherTermines, setAfficherTermines] = useState(false);
-  const [ouverts, setOuverts] = useState<Set<number>>(new Set());
-  const [edition, setEdition] = useState<{ objectif?: Objectif; parent?: Objectif } | null>(null);
-  const [nouvelleTache, setNouvelleTache] = useState<Objectif | null>(null);
-
-  const visibles = useMemo(
-    () =>
-      objectifs.filter((o) => (afficherTermines || actif(o)) && (!filtreNiveau || o.type === filtreNiveau)),
-    [objectifs, afficherTermines, filtreNiveau],
-  );
-
-  // Au-delà de trois caps en cours, un conseil discret (aucune limite technique).
-  const capsEnCours = objectifs.filter((o) => o.type === "cap" && o.statut === "en_cours").length;
-
-  // Vue en arbre (caps et leurs jalons) ou liste à plat (un seul type).
-  const idsVisibles = new Set(visibles.map((o) => o.id));
-  const racines = filtreNiveau
-    ? visibles
-    : visibles.filter((o) => o.parent_id === null || !idsVisibles.has(o.parent_id));
-  const enfantsDe = (id: number) => (filtreNiveau ? [] : visibles.filter((o) => o.parent_id === id));
-
-  const basculer = (id: number) =>
-    setOuverts((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-
-  const rendre = (o: Objectif, profondeur: number) => (
-    <div key={o.id} className="branche" style={{ marginLeft: profondeur ? "1.6rem" : 0 }}>
-      <CarteObjectif
-        objectif={o}
-        taches={taches.filter((x) => x.objectif_id === o.id)}
-        sousObjectifs={objectifs.filter((x) => x.parent_id === o.id).length}
-        depasse={o.type === "jalon" && !!o.date_fin && o.date_fin < jour && actif(o)}
-        ouvert={ouverts.has(o.id)}
-        onBasculer={() => basculer(o.id)}
-        onModifier={() => setEdition({ objectif: o })}
-        onSousObjectif={() => setEdition({ parent: o })}
-        onSupprimer={() => supprimer("objectif", o.id, o.titre)}
-        onNouvelleTache={() => setNouvelleTache(o)}
-      />
-      {enfantsDe(o.id).map((e) => rendre(e, profondeur + 1))}
-    </div>
-  );
-
-  return (
-    <div className="page objectifs">
-      <header className="page-entete">
-        <h1>{t.objectifs.titre}</h1>
-        <button className="bouton bouton-principal" onClick={() => setEdition({})}>
-          <Icone nom="plus" taille={16} /> {t.objectifs.nouveau}
-        </button>
-      </header>
-
-      {objectifs.length === 0 ? (
-        <div className="etat-vide carte">
-          <Icone nom="objectifs" taille={36} />
-          <h2>{t.objectifs.vide}</h2>
-          <p className="texte-doux">{t.objectifs.videTexte}</p>
-          <button className="bouton bouton-principal" onClick={() => setEdition({})}>
-            <Icone nom="plus" taille={16} /> {t.objectifs.nouveau}
-          </button>
-        </div>
-      ) : (
-        <>
-          {capsEnCours > 3 && <p className="conseil-caps">{t.objectifs.tropDeCaps(capsEnCours)}</p>}
-          <div className="barre-filtres">
-            <div className="segments">
-              <button className={filtreNiveau === "" ? "actif" : ""} onClick={() => setFiltreNiveau("")}>
-                {t.objectifs.tous}
-              </button>
-              {(["cap", "jalon"] as TypeObjectif[]).map((n) => (
-                <button key={n} className={filtreNiveau === n ? "actif" : ""} onClick={() => setFiltreNiveau(n)}>
-                  {t.objectifs.typesPluriel[n]}
-                </button>
-              ))}
-            </div>
-            <label className="case">
-              <input type="checkbox" checked={afficherTermines} onChange={(e) => setAfficherTermines(e.target.checked)} />
-              {t.objectifs.afficherTermines}
-            </label>
-          </div>
-          {racines.length === 0 ? (
-            <p className="vide">{t.objectifs.aucunResultat}</p>
-          ) : (
-            <div className="arbre-objectifs">{racines.map((o) => rendre(o, 0))}</div>
-          )}
-        </>
-      )}
-
-      {edition && (
-        <FormulaireObjectif
-          objectif={edition.objectif}
-          parentInitial={edition.parent}
-          objectifs={objectifs}
-          onFermer={() => setEdition(null)}
-          onEnregistre={() => {
-            setEdition(null);
-            recharger(["objectifs", "taches"]);
-          }}
-        />
-      )}
-
-      {nouvelleTache && (
-        <FormulaireTache
-          categories={[...new Set(taches.map((x) => x.categorie).filter(Boolean))]}
-          objectifs={objectifs}
-          objectifInitial={nouvelleTache.id}
-          onFermer={() => setNouvelleTache(null)}
-          onEnregistre={() => {
-            setOuverts((s) => new Set(s).add(nouvelleTache.id));
-            setNouvelleTache(null);
-            recharger(["objectifs", "taches"]);
-          }}
-        />
-      )}
-
-    </div>
-  );
-}
+export const objectifActif = (o: Objectif) => o.statut === "en_cours" || o.statut === "en_pause";
+const actif = objectifActif;
 
 /** Texte des dates d'un objectif (« du … au … », « jusqu'au … »). */
 export function periodeObjectif(o: Objectif, t: ReturnType<typeof useApp>["t"]): string {
@@ -147,7 +20,7 @@ export function periodeObjectif(o: Objectif, t: ReturnType<typeof useApp>["t"]):
   return "";
 }
 
-interface PropsCarte {
+export interface PropsCarte {
   objectif: Objectif;
   taches: Tache[];
   sousObjectifs: number;
@@ -160,7 +33,7 @@ interface PropsCarte {
   onNouvelleTache: () => void;
 }
 
-function CarteObjectif(p: PropsCarte) {
+export function CarteObjectif(p: PropsCarte) {
   const { t } = useApp();
   const { ajouterEtape: ajouterEtapeMagasin, deplacerTache } = useDonnees();
   const o = p.objectif;

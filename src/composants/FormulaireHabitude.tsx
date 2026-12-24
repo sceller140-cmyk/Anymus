@@ -7,11 +7,12 @@ import { Modale } from "./Modale";
 
 interface Props {
   habitude?: Habitude; // absente = nouvelle habitude
+  capInitial?: number; // cap proposé pour un nouveau rituel
   onFermer: () => void;
   onEnregistre: () => void;
 }
 
-export function FormulaireHabitude({ habitude, onFermer, onEnregistre }: Props) {
+export function FormulaireHabitude({ habitude, capInitial, onFermer, onEnregistre }: Props) {
   const { t, messageErreur } = useApp();
   const { objectifs } = useDonnees();
   // Caps proposés : ceux qui ne sont ni atteints ni abandonnés, et celui déjà choisi.
@@ -22,7 +23,7 @@ export function FormulaireHabitude({ habitude, onFermer, onEnregistre }: Props) 
     nom: habitude?.nom ?? "",
     objectif: habitude?.objectif ?? "",
     jours_par_semaine: habitude?.jours_par_semaine ?? 7,
-    cap_id: habitude?.cap_id ?? null,
+    cap_id: habitude ? habitude.cap_id : (capInitial ?? null),
   }));
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);

@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 5;
+pub const VERSION_SCHEMA: i32 = 6;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
@@ -83,6 +83,11 @@ macro_rules! sql_cap_depuis_objectif_long_terme {
     };
 }
 pub const SQL_CAP_DEPUIS_OBJECTIF_LONG_TERME: &str = sql_cap_depuis_objectif_long_terme!();
+
+/// Le statut « en cours » n'est plus utilisé depuis la vue Semaine (V2.5, étape 8) : ces tâches
+/// repassent « à faire ». La contrainte de la table l'accepte toujours (anciennes sauvegardes).
+/// Utilisée par la migration 6 et par l'import JSON.
+pub const SQL_EN_COURS_VERS_A_FAIRE: &str = "UPDATE taches SET statut = 'a_faire' WHERE statut = 'en_cours';";
 
 /// Migrations, dans l'ordre. La migration d'indice 0 amène le schéma en version 1, etc.
 /// Ne jamais modifier une migration déjà livrée : en ajouter une nouvelle à la fin.
@@ -220,6 +225,8 @@ const MIGRATIONS: &[&str] = &[
         sql_conversion_objectifs!(),
         sql_cap_depuis_objectif_long_terme!()
     ),
+    // Version 6 (V2.5, étape 8) : plus de statut « en cours » (voir SQL_EN_COURS_VERS_A_FAIRE).
+    "UPDATE taches SET statut = 'a_faire' WHERE statut = 'en_cours';",
 ];
 
 /// Chemins utilisés par l'application.
@@ -390,7 +397,7 @@ pub fn injecter_demo_si_premier_lancement(conn: &Connection) -> Result<(), Strin
         ("Préparer le planning de la semaine", "Lister les rendez-vous et les échéances importantes.", "elevee", Some(0), "Organisation", "a_faire"),
         ("Réviser le chapitre 3", "Relire les notes et refaire les exercices.", "normale", Some(1), "Études", "a_faire"),
         ("Payer la facture d'électricité", "", "urgente", Some(-1), "Maison", "a_faire"),
-        ("Avancer le projet Anymus", "Tester la V1 et noter les retours dans docs/retours.md.", "elevee", Some(3), "Projet", "en_cours"),
+        ("Avancer le projet Anymus", "Tester la V1 et noter les retours dans docs/retours.md.", "elevee", Some(3), "Projet", "a_faire"),
         ("Faire les courses", "Fruits, riz, savon.", "basse", None, "Maison", "a_faire"),
         ("Ranger le bureau", "", "normale", None, "Maison", "termine"),
     ];
@@ -565,7 +572,9 @@ mod tests {
             let mut st = conn.prepare(sql).unwrap();
             st.query_map([], |r| r.get::<_, String>(0)).unwrap().map(|x| x.unwrap()).collect()
         };
-        assert_eq!(avant.0, lire("SELECT id || titre || description || priorite || IFNULL(echeance,'') || categorie || statut || position || cree_le || modifie_le || IFNULL(termine_le,'') || demo FROM taches ORDER BY id"));
+        // Seul changement voulu : la tâche « en cours » repasse « à faire » (migration 6).
+        let attendues: Vec<String> = avant.0.iter().map(|x| x.replace("Persoen_cours", "Persoa_faire")).collect();
+        assert_eq!(attendues, lire("SELECT id || titre || description || priorite || IFNULL(echeance,'') || categorie || statut || position || cree_le || modifie_le || IFNULL(termine_le,'') || demo FROM taches ORDER BY id"));
         assert_eq!(avant.1, lire("SELECT id || titre || date || IFNULL(heure_debut,'') || IFNULL(heure_fin,'') || demo FROM evenements ORDER BY id"));
         assert_eq!(avant.2, lire("SELECT date || rang || texte || faite FROM priorites_jour"));
         // Paramètres : identiques, plus le repère des habitudes de départ ;
@@ -660,7 +669,7 @@ mod tests {
         };
         let empreinte = |conn: &Connection| -> String {
             conn.query_row(
-                "SELECT group_concat(id || titre || statut || position || IFNULL(echeance,'') || demo, '|') FROM (SELECT * FROM taches ORDER BY id)",
+                "SELECT group_concat(id || titre || REPLACE(statut, 'en_cours', 'a_faire') || position || IFNULL(echeance,'') || demo, '|') FROM (SELECT * FROM taches ORDER BY id)",
                 [], |r| r.get::<_, Option<String>>(0)).unwrap().unwrap_or_default()
         };
         let (avant, empreinte_avant) = {
@@ -783,6 +792,33 @@ mod tests {
         base_v4_avec_objectifs(&chemins, Some(("Devenir développeur", "0")));
         let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
         assert_eq!(compter(&conn, "objectifs WHERE type = 'cap'"), 2);
+    }
+
+    #[test]
+    fn migration_6_les_taches_en_cours_repassent_a_faire() {
+        let d = dossier_temp("v5-vers-v6");
+        let chemins = Chemins::depuis_dossier(&d);
+        {
+            let mut conn = Connection::open(&chemins.base).unwrap();
+            for (i, sql) in MIGRATIONS[..5].iter().enumerate() {
+                let tx = conn.transaction().unwrap();
+                tx.execute_batch(sql).unwrap();
+                tx.pragma_update(None, "user_version", i as i32 + 1).unwrap();
+                tx.commit().unwrap();
+            }
+            conn.execute_batch(
+                "INSERT INTO taches (titre, statut, position, cree_le, modifie_le, jour_planifie) VALUES
+                    ('A', 'en_cours', 0, 'a', 'a', '2026-12-28'), ('B', 'a_faire', 1, 'a', 'a', NULL),
+                    ('C', 'termine', 2, 'a', 'a', NULL);
+                 INSERT INTO parametres (cle, valeur) VALUES ('demo_injectee', '1'), ('habitudes_initiales_creees', '1');",
+            )
+            .unwrap();
+        }
+        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        assert_eq!(compter(&conn, "taches WHERE statut = 'en_cours'"), 0);
+        assert_eq!(compter(&conn, "taches WHERE titre = 'A' AND statut = 'a_faire' AND jour_planifie = '2026-12-28'"), 1);
+        assert_eq!(compter(&conn, "taches WHERE statut = 'termine'"), 1);
+        assert_eq!(compter(&conn, "taches"), 3);
     }
 
     #[test]

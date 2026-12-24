@@ -1,9 +1,9 @@
 // Écran des modules pas encore développés (clairement indiqué, sans bouton factice).
 import { useApp } from "../contexte";
 import { Icone } from "../composants/Icone";
-import type { Page } from "../navigation";
+import type { ModuleAVenir } from "../navigation";
 
-export function BientotDisponible({ page, version }: { page: Page; version: string }) {
+export function BientotDisponible({ page, version }: { page: ModuleAVenir; version: string }) {
   const { t } = useApp();
   return (
     <div className="page bientot">

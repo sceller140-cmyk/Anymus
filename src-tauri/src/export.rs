@@ -358,6 +358,8 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
     // jalons, et objectif à long terme écrit par l'utilisateur transformé en cap, comme lors de
     // la migration 5. (Sur un fichier récent, la conversion ne change rien.)
     tx.execute_batch(crate::db::SQL_CONVERSION_OBJECTIFS).map_err(e)?;
+    // Plus de statut « en cours » depuis l'étape 8, comme lors de la migration 6.
+    tx.execute_batch(crate::db::SQL_EN_COURS_VERS_A_FAIRE).map_err(e)?;
     if s.schema < 5 {
         tx.execute_batch(crate::db::SQL_CAP_DEPUIS_OBJECTIF_LONG_TERME).map_err(e)?;
     }
@@ -407,7 +409,7 @@ mod tests {
                 priorite: "elevee".into(),
                 echeance: Some("2026-12-31".into()),
                 categorie: "Études".into(),
-                statut: "en_cours".into(),
+                statut: "a_faire".into(),
                 objectif_id: None,
                 jour_planifie: Some("2026-12-30".into()),
                 heure_debut: Some("09:00".into()),

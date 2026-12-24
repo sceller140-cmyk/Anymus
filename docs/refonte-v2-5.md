@@ -53,7 +53,7 @@ soit l'accent choisi.
 | 5 | Vue Jour : intention, anneau du jour, les trois (vraies tâches), rituels, fil horaire, Ensuite et Demain ; rituel du matin et clôture du soir ; « habitudes » devient « rituels » dans l'interface ; migration 4 | fait |
 | 6 | Capture rapide Ctrl K : noter (tâche ou rdv), chercher, aller ; lecture du français testée (26 tests) ; « Ajoutée à vendredi · Annuler » | fait |
 | 7 | Caps et jalons : migration 5, formulaires Cap ou Jalon, cap servi par un rituel, conseil au-delà de trois caps, jalon dépassé signalé | fait |
-| 8 | Vues Semaine et Cap | à faire |
+| 8 | Vues Semaine et Cap : sept colonnes, bac « À planifier », glisser-déposer, Alt + flèches, bouton Mois ; cartes des caps, bloc Rituels, détail d'un cap ; migration 6 (plus de statut « en cours ») ; anciennes pages retirées | fait |
 | 9 | Focus en calque (ex-V3) | à faire |
 | 10 | Bilan et revue de la semaine (remplace la V5) | à faire |
 | 11 | Finitions Windows et premier lancement | à faire |
@@ -157,3 +157,43 @@ migration, avec sauvegarde datée avant.
   Tous / Caps / Jalons, bouton « Nouveau jalon » sur chaque cap, jalon dépassé signalé par un petit point,
   conseil discret au-delà de trois caps en cours (aucune limite technique). Le formulaire de rituel propose
   le cap servi. Dans Ctrl K, #mot vise un cap ou un jalon.
+
+## Vues Semaine et Cap (étape 8)
+
+- **Migration 6** : les tâches « en cours » repassent « à faire » (la contrainte de la table accepte
+  toujours « en_cours » pour lire les anciennes sauvegardes ; l'import fait la même conversion).
+- **Semaine** (`src/pages/Semaine.tsx`) : lundi à dimanche, flèches et « Aujourd'hui » ; jauge de
+  charge par jour (durées estimées des tâches à faire + durées des événements, sur 8 h, rouge doux
+  au-delà) ; bac « À planifier » (tâches à faire sans jour, filtres cap ou jalon, priorité, catégorie ;
+  terminées sans jour repliées). Glisser-déposer avec les pointer events, sans bibliothèque ; déposer
+  dans le bac retire le jour ; « Déplacée à … · Annuler ». Alt + ← / → déplace la tâche choisie d'un
+  jour. Clic dans le vide d'une colonne : Ctrl K avec ce jour. Bouton « Mois » : grille mensuelle
+  (`src/composants/GrilleMois.tsx`). La colonne d'aujourd'hui porte le view-transition-name
+  « aujourdhui », comme l'en-tête de la vue Jour.
+- **Cap** (`src/pages/Cap.tsx`) : une carte par cap en cours (anneau, frise des jalons, trois
+  prochaines tâches, rituels liés avec quatre semaines de régularité) ; bloc « Rituels »
+  (`src/composants/TableauRituels.tsx`, l'ancienne page Habitudes) pour les rituels sans cap ; caps en
+  pause, atteints ou abandonnés repliés ; détail d'un cap (`src/composants/CarteObjectif.tsx` :
+  modification, étapes, jalons, tâches liées, rituels du cap).
+
+### Où sont passées les fonctions des anciennes pages
+
+| Ancienne page | Fonction | Maintenant |
+| --- | --- | --- |
+| Tâches | Créer, modifier une tâche | Semaine (bouton « Nouvelle tâche », clic sur une tâche), Jour, Ctrl K |
+| Tâches | Supprimer (avec Annuler) | Bouton « Supprimer » du formulaire de tâche (Semaine, Jour, Ctrl K) |
+| Tâches | Cocher, décocher | Case ronde dans Semaine, Jour et les cartes de Cap |
+| Tâches | Colonnes À faire / En cours / Terminé | Remplacées par les jours de la Semaine ; « en cours » retiré (migration 6) |
+| Tâches | Recherche (titre, description, catégorie) | Ctrl K |
+| Tâches | Filtres priorité, catégorie | Bac « À planifier » (plus le filtre par cap ou jalon) |
+| Tâches | Filtre « en retard » | Échéance en rouge doux « en retard » dans le bac |
+| Tâches | Tri manuel / échéance / priorité | Bac trié par échéance ; colonnes par heure puis place |
+| Agenda | Vue du mois | Bouton « Mois » de la Semaine |
+| Agenda | Vue d'un jour | Colonne du jour dans la Semaine, fil du jour dans Jour |
+| Agenda | Créer, modifier, supprimer un événement | Semaine (« Nouvel événement », clic sur un événement), Ctrl K (« rdv … ») |
+| Objectifs | Caps, jalons, étapes, tâches liées, progression | Cartes et détail d'un cap dans Cap |
+| Objectifs | Filtre Tous / Caps / Jalons, « afficher les terminés » | Caps en cours en cartes, les autres repliés en bas ; tous les jalons dans le détail |
+| Habitudes | Tableau de la semaine, cocher un jour passé, séries, taux, calendrier, historique | Bloc « Rituels » de Cap, et « Rituels de ce cap » dans le détail |
+
+Rien n'a disparu, sauf le tri manuel par glisser dans une colonne du Kanban (la place parmi « les
+trois » se choisit dans la vue Jour) et le statut « en cours », retiré à la demande du prompt.

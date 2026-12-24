@@ -10,11 +10,10 @@ import { finDepuis, lire, lireAller, nommerJour, normaliser } from "../lib/captu
 import { FormulaireTache } from "./FormulaireTache";
 import { FormulaireEvenement } from "./FormulaireEvenement";
 import { Icone } from "./Icone";
-import type { OngletCap, Vue } from "../navigation";
+import type { Vue } from "../navigation";
 
 export interface Destination {
   vue: Vue;
-  cap?: OngletCap;
 }
 
 type Choix =
@@ -29,11 +28,13 @@ const MAX_RESULTATS = 8;
 
 interface Props {
   ouverte: boolean;
+  /** Jour déjà choisi (clic dans une colonne de la Semaine) : utilisé si le texte n'en donne pas. */
+  jourInitial?: string;
   onFermer: () => void;
   onAller: (d: Destination) => void;
 }
 
-export function Capture({ ouverte, onFermer, onAller }: Props) {
+export function Capture({ ouverte, jourInitial, onFermer, onAller }: Props) {
   const { t, notifier, messageErreur } = useApp();
   const d = useDonnees();
   const [texte, setTexte] = useState("");
@@ -59,7 +60,7 @@ export function Capture({ ouverte, onFermer, onAller }: Props) {
     if (rendreCurseur) requestAnimationFrame(() => precedent.current?.focus?.());
   };
 
-  const lecture = useMemo(
+  const lu = useMemo(
     () =>
       lire(texte, {
         jour: d.jour,
@@ -71,6 +72,15 @@ export function Capture({ ouverte, onFermer, onAller }: Props) {
       }),
     [texte, d.jour, d.objectifs],
   );
+  // Sans date dans le texte, le jour choisi dans la Semaine s'applique (et s'affiche en étiquette).
+  const lecture = useMemo(() => {
+    if (lu.jour || !jourInitial) return lu;
+    return {
+      ...lu,
+      jour: jourInitial,
+      etiquettes: [{ type: "date" as const, texte: nommerJour(jourInitial, d.jour) }, ...lu.etiquettes],
+    };
+  }, [lu, jourInitial, d.jour]);
 
   const choix = useMemo<Choix[]>(() => {
     const liste: Choix[] = [];
@@ -184,11 +194,11 @@ export function Capture({ ouverte, onFermer, onAller }: Props) {
         return;
       case "objectif":
         fermer(false);
-        onAller({ vue: "cap", cap: "objectifs" });
+        onAller({ vue: "cap" });
         return;
       case "habitude":
         fermer(false);
-        onAller({ vue: "cap", cap: "habitudes" });
+        onAller({ vue: "cap" });
     }
   };
 
@@ -303,6 +313,10 @@ export function Capture({ ouverte, onFermer, onAller }: Props) {
           onEnregistre={(x) => {
             d.tacheEnregistree(x);
             setTacheOuverte(null);
+          }}
+          onSupprimer={(x) => {
+            setTacheOuverte(null);
+            d.supprimer("tache", x.id, x.titre);
           }}
         />
       )}

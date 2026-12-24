@@ -7,7 +7,7 @@ import { useApp } from "../contexte";
 import type { Evenement, Habitude, Tache } from "../lib/api";
 import { useDonnees } from "../magasin";
 import { ajouterJours, formaterDateCourte, formaterDateLongue, heureDuJour, heureLocale } from "../lib/dates";
-import type { Page } from "../navigation";
+import type { Vue } from "../navigation";
 import { Icone } from "../composants/Icone";
 import { FormulaireTache } from "../composants/FormulaireTache";
 import { RituelMatin, RituelSoir } from "../composants/RituelsJournee";
@@ -46,9 +46,9 @@ function useCompteur(cible: number, duree = 700): number {
   return valeur;
 }
 
-export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
+export function Accueil({ onNaviguer }: { onNaviguer: (v: Vue) => void }) {
   const { t, parametres } = useApp();
-  const { taches, evenements, habitudes, objectifs, journee, jour, deplacerTache, planifierTache, cocherHabitude, tacheEnregistree } =
+  const { taches, evenements, habitudes, objectifs, journee, jour, deplacerTache, planifierTache, cocherHabitude, tacheEnregistree, supprimer } =
     useDonnees();
   const a = t.accueil;
   const [maintenant, setMaintenant] = useState(() => new Date());
@@ -154,7 +154,7 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
         </button>
       </section>
 
-      <RituelsDuJour habitudes={habitudes} jour={jour} onCocher={(h) => cocherHabitude(h, jour)} onVoir={() => onNaviguer("habitudes")} />
+      <RituelsDuJour habitudes={habitudes} jour={jour} onCocher={(h) => cocherHabitude(h, jour)} onVoir={() => onNaviguer("cap")} />
 
       <FilDuJour
         evenements={evenements.filter((e) => e.date === jour)}
@@ -166,7 +166,7 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
 
       <div className="cartes-bas">
         <Ensuite evenements={evenements} taches={duJour} jour={jour} maintenant={minutesMaintenant} />
-        <Demain evenements={evenements} taches={taches} jour={jour} onVoir={() => onNaviguer("taches")} />
+        <Demain evenements={evenements} taches={taches} jour={jour} onVoir={() => onNaviguer("semaine")} />
       </div>
 
       {(nouvelle || edition) && (
@@ -183,6 +183,10 @@ export function Accueil({ onNaviguer }: { onNaviguer: (p: Page) => void }) {
             setNouvelle(false);
             setEdition(null);
             tacheEnregistree(maj);
+          }}
+          onSupprimer={(x) => {
+            setEdition(null);
+            supprimer("tache", x.id, x.titre);
           }}
         />
       )}

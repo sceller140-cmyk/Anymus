@@ -11,11 +11,12 @@ Les prompts sont dans `docs/cahier-de-conception.md` (section 5).
 | 0. Socle | Tauri + React + TypeScript en fenêtre Windows, Git | `npm run tauri dev` ouvre une fenêtre sans erreur |
 | V1. Cœur | Accueil, Tâches (Kanban), Agenda, Paramètres, SQLite | Données conservées après fermeture ; export/import OK |
 | V2. Objectifs et habitudes | Objectifs hiérarchiques, 6 habitudes, séries | Données V1 intactes après migration |
-| V2.5. Refonte premium | Design noir et or, logo Orbite, 4 vues (Jour, Semaine, Cap, Bilan), capture Ctrl K, Focus en calque ; Focus, Budget et Statistiques gardés dans le rail (choix de Clive). Étapes 1 à 7 faites (design, accueil, rail, données partagées et « Annuler », vue Jour, capture Ctrl K, caps et jalons). Détail : `docs/refonte-v2-5.md` | Chaque étape : build et tests passent, données V1/V2 intactes |
+| V2.5. Refonte premium | Design noir et or, logo Orbite, 4 vues (Jour, Semaine, Cap, Bilan), capture Ctrl K, Focus en calque ; Focus, Budget et Statistiques gardés dans le rail (choix de Clive). Étapes 1 à 8 faites (design, accueil, rail, données partagées et « Annuler », vue Jour, capture Ctrl K, caps et jalons, vues Semaine et Cap). Détail : `docs/refonte-v2-5.md` | Chaque étape : build et tests passent, données V1/V2 intactes |
 | V3. Focus | Pomodoro, mode Focus, distractions (intégré à la V2.5, étape 9) | Pause + fermeture + réouverture = bonne durée |
 | V4. Budget | Transactions FCFA, limites, épargne | Totaux = calcul manuel sur 10 transactions |
 | V5. Statistiques | Statistiques, suggestions à base de règles | Chaque suggestion cite ses données |
 | V6. Finition | Widgets, sauvegardes, installateur | Installation sur le laptop, données retrouvées |
+| Après la fin. Serveur MCP | Un serveur MCP local pour relier Anymus à Claude et l'aider à gérer tâches, journées et caps (idée de Clive, 24/12/2026). À faire seulement quand l'app sera terminée | À définir à ce moment-là, en gardant les données 100 % locales |
 
 ## Avant de commencer
 Node.js LTS, Microsoft C++ Build Tools (« Développement desktop en C++ »), WebView2, Rust (rustup, MSVC), Git.

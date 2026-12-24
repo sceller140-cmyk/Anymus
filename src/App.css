@@ -314,40 +314,6 @@ textarea {
   color: var(--accent) !important;
 }
 
-/* ---------- Onglets d'une vue (Semaine, Cap) ---------- */
-
-.onglets-vue {
-  display: flex;
-  gap: 4px;
-  padding: 24px var(--marge-page) 0;
-  max-width: 1400px;
-  margin: 0 auto;
-}
-
-.onglets-vue button {
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--texte-doux);
-  padding: 6px 14px;
-  border-radius: var(--rayon-bouton);
-  cursor: pointer;
-  transition: background var(--d-survol), color var(--d-survol), border-color var(--d-survol);
-}
-
-.onglets-vue button:hover {
-  color: var(--texte);
-}
-
-.onglets-vue button.actif {
-  background: var(--surface-2);
-  border-color: var(--bordure);
-  color: var(--texte);
-}
-
-.onglets-vue + .page {
-  padding-top: 20px;
-}
-
 /* ---------- Transitions de zoom entre les vues ---------- */
 
 /* Le rail ne bouge pas : seule sa pastille glisse. */
@@ -862,12 +828,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   margin-bottom: 1.25rem;
 }
 
-.recherche {
-  min-width: 240px;
-  flex: 1;
-  max-width: 360px;
-}
-
 .case {
   display: inline-flex;
   align-items: center;
@@ -876,140 +836,12 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   color: var(--texte-doux);
 }
 
-.kanban {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-  align-items: start;
-}
-
-.colonne {
-  background: var(--surface);
-  border: 1px solid var(--bordure);
-  border-radius: var(--rayon);
-  padding: 0.9rem;
-  min-height: 300px;
-  transition: border-color var(--d-survol), background var(--d-survol);
-}
-
-.colonne.survol {
-  border-color: var(--accent);
-  background: var(--surface-2);
-}
-
-.colonne-entete {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 0.8rem;
-  padding: 0 0.2rem;
-}
-
-.colonne-entete h2 {
-  margin-right: 0.2rem;
-}
-
-.colonne-entete .bouton-icone {
-  margin-left: auto;
-}
-
 .compteur {
   font-size: 0.75rem;
   color: var(--texte-doux);
   background: var(--surface-3);
   border-radius: 999px;
   padding: 0 0.5rem;
-}
-
-.colonne-liste {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-}
-
-.colonne-vide {
-  color: var(--texte-doux);
-  font-size: 0.85rem;
-  text-align: center;
-  padding: 2rem 0;
-  border: 1px dashed var(--bordure);
-  border-radius: var(--rayon-petit);
-}
-
-.carte-tache {
-  background: var(--surface-2);
-  border: 1px solid var(--bordure);
-  border-left: 3px solid var(--bordure);
-  border-radius: var(--rayon-petit);
-  padding: 0.7rem 0.8rem 0.4rem;
-  cursor: grab;
-  transition: border-color var(--d-survol), transform var(--d-survol);
-}
-
-.carte-tache:hover {
-  border-color: var(--surface-3);
-}
-
-.carte-tache.priorite-elevee {
-  border-left-color: var(--attention);
-}
-.carte-tache.priorite-urgente {
-  border-left-color: var(--danger);
-}
-.carte-tache.priorite-normale {
-  border-left-color: var(--info);
-}
-
-.carte-tache.terminee .carte-titre {
-  text-decoration: line-through;
-  color: var(--texte-doux);
-}
-
-.carte-titre {
-  display: block;
-  width: 100%;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  padding: 0;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.carte-description {
-  margin-top: 0.3rem;
-  font-size: 0.85rem;
-  color: var(--texte-doux);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  white-space: pre-line;
-}
-
-.carte-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.55rem;
-}
-
-.carte-actions {
-  display: flex;
-  align-items: center;
-  margin-top: 0.3rem;
-  opacity: 0.55;
-  transition: opacity var(--d-survol);
-}
-
-.carte-tache:hover .carte-actions,
-.carte-actions:focus-within {
-  opacity: 1;
-}
-
-.espace {
-  flex: 1;
 }
 
 /* ---------- Agenda ---------- */
@@ -1099,10 +931,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   font-weight: 600;
 }
 
-.case-jour.choisi {
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
-
 .pastille-evenement {
   border: 0;
   background: var(--accent-doux);
@@ -1120,47 +948,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   font-size: 0.72rem;
   color: var(--texte-doux);
   padding-left: 5px;
-}
-
-.liste-evenements {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.evenement-ligne {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid var(--bordure);
-}
-
-.evenement-ligne:last-child {
-  border-bottom: 0;
-}
-
-.evenement-heure {
-  min-width: 130px;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-}
-
-.evenement-contenu {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.15rem;
-  border: 0;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  padding: 0;
-}
-
-.evenement-contenu strong {
-  font-weight: 500;
 }
 
 .vue-jour .vide {
@@ -1287,14 +1074,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   background: transparent;
   color: var(--attention);
   border: 1px solid color-mix(in srgb, var(--attention) 50%, transparent);
-}
-
-.etiquette-objectif {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--accent);
 }
 
 .statut-atteint {
@@ -2685,4 +2464,566 @@ select option {
   .etiquette-capture {
     animation: none;
   }
+}
+
+/* ---------- V2.5 étape 8 : vue Semaine ---------- */
+
+.semaine-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.aide-clavier {
+  margin-left: auto;
+  font-size: 12px;
+}
+
+.semaine-corps {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.bac {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  transition: background var(--d-survol);
+}
+
+.bac.visee,
+.colonne-jour.visee {
+  background: var(--surface-2);
+}
+
+.bac-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bac-filtres {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bac-filtres select {
+  width: 100%;
+  font-size: 12.5px;
+}
+
+.bac-liste,
+.colonne-jour-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bac-terminees summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  color: var(--texte-doux);
+  margin-bottom: 6px;
+}
+
+.semaine-colonnes {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.colonne-jour {
+  display: flex;
+  flex-direction: column;
+  min-height: 420px;
+  padding: 10px 8px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  cursor: cell;
+  transition: background var(--d-survol);
+}
+
+.colonne-jour.passe {
+  opacity: 0.75;
+}
+
+.colonne-jour.aujourdhui {
+  border-color: var(--accent);
+}
+
+.colonne-jour-entete {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 8px;
+  margin-bottom: 10px;
+  cursor: default;
+}
+
+.colonne-jour-date {
+  font-family: var(--police-titre);
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.colonne-jour.aujourdhui .colonne-jour-date,
+.colonne-jour.aujourdhui .intitule {
+  color: var(--accent);
+}
+
+.jauge {
+  grid-column: 1 / -1;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+
+.jauge-plein {
+  height: 100%;
+  background: var(--accent);
+  transition: width var(--d-vue) var(--courbe-douce);
+}
+
+.jauge-plein.pleine {
+  background: var(--urgent);
+}
+
+.evenement-semaine {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--rayon-petit) var(--rayon-petit) 0;
+  background: var(--surface-2);
+  color: var(--texte);
+  font: inherit;
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.evenement-semaine-heure {
+  color: var(--texte-doux);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tache-semaine {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 8px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  background: var(--surface-2);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: background var(--d-survol), opacity var(--d-survol);
+}
+
+.tache-semaine:hover {
+  background: var(--surface-3);
+}
+
+.tache-semaine:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.tache-semaine.souleve {
+  opacity: 0.35;
+}
+
+.tache-semaine.posee {
+  animation: tache-posee var(--d-clic) var(--courbe-rebond);
+}
+
+@keyframes tache-posee {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.tache-semaine.faite .texte-barrable {
+  text-decoration: line-through;
+  color: var(--texte-pale);
+}
+
+.case-ronde.petite {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+
+.case-ronde.petite svg {
+  width: 11px;
+  height: 11px;
+}
+
+.tache-semaine-titre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--texte);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: inherit;
+  overflow-wrap: anywhere;
+}
+
+.tache-semaine-meta {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  font-size: 11.5px;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.tache-semaine-meta .en-retard {
+  color: var(--urgent);
+}
+
+.colonne-vide-zone {
+  flex: 1;
+  min-height: 48px;
+  margin-top: 6px;
+  border: none;
+  border-radius: var(--rayon-petit);
+  background: transparent;
+  cursor: cell;
+  color: inherit;
+  font: inherit;
+}
+
+.colonne-vide-zone:hover {
+  background: var(--surface);
+}
+
+/* La tâche attrapée se soulève avec une ombre et pivote de 2 degrés. */
+.tache-fantome {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  background: var(--surface-calque);
+  box-shadow: var(--ombre);
+  color: var(--texte);
+  font-size: 13px;
+  transform: rotate(2deg) scale(1.03);
+  pointer-events: none;
+}
+
+@media (max-width: 1150px) {
+  .semaine-corps {
+    grid-template-columns: 1fr;
+  }
+  .bac {
+    position: static;
+  }
+}
+
+/* ---------- V2.5 étape 8 : vue Cap ---------- */
+
+.cartes-caps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  margin-bottom: var(--ecart-blocs);
+}
+
+.carte-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.carte-cap-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.carte-cap-titre {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--texte);
+  font-family: var(--police-titre);
+  font-size: 24px;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+}
+
+.carte-cap-titre:hover {
+  color: var(--accent-clair);
+}
+
+.anneau-cap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.anneau-cap svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.anneau-cap-chiffre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--police-titre);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sous-titre-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.carte-cap .intitule {
+  margin-bottom: 8px;
+}
+
+.sous-titre-ligne .intitule {
+  margin-bottom: 0;
+}
+
+/* Frise des jalons : un trait fin, un point par jalon (or s'il est atteint). */
+.frise-jalons {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 14px;
+  border-left: 1px solid var(--bordure);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.jalon-frise {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.jalon-point {
+  position: absolute;
+  left: -19px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--texte-doux);
+  background: var(--fond);
+}
+
+.jalon-frise.statut-atteint .jalon-point {
+  border-color: var(--accent);
+  background: var(--degrade-accent);
+}
+
+.jalon-frise.statut-atteint .jalon-titre {
+  color: var(--texte-doux);
+}
+
+.jalon-frise.statut-abandonne {
+  opacity: 0.5;
+}
+
+.jalon-date {
+  min-width: 52px;
+  color: var(--texte-doux);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.liste-prochaines,
+.rituels-lies,
+.liste-caps-replies {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.liste-prochaines li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.liste-prochaines .ligne-titre {
+  flex: 1;
+}
+
+.rituel-lie {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.points-quatre-semaines {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Une semaine sur sept points, un petit écart entre les semaines. */
+.point-jour:nth-child(7n):not(:last-child) {
+  margin-right: 4px;
+}
+
+.point-jour {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--surface-3);
+}
+
+.point-jour.fait {
+  background: var(--accent);
+}
+
+.point-jour.futur {
+  background: transparent;
+  border: 1px solid var(--bordure);
+}
+
+.bloc-rituels {
+  margin-bottom: var(--ecart-blocs);
+}
+
+.bloc-entete {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.bloc-entete h2 {
+  font-family: var(--police-titre);
+  font-weight: 400;
+  font-size: 24px;
+  margin: 0;
+  color: var(--texte);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.caps-replies summary {
+  cursor: pointer;
+  color: var(--texte-doux);
+  margin-bottom: 10px;
+}
+
+.lien-cap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  background: var(--surface);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lien-cap:hover {
+  background: var(--surface-2);
+}
+
+.titre-cap-replie {
+  flex: 1;
+}
+
+.detail-jalons {
+  margin: var(--ecart-blocs) 0;
+}
+
+.detail-jalons h2 {
+  font-family: var(--police-titre);
+  font-weight: 400;
+  font-size: 24px;
+  margin: 0;
+  color: var(--texte);
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.retour {
+  padding-left: 0;
+}
+
+.tache-semaine-titre .texte-barrable {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+.colonne-vide-zone .petit {
+  color: var(--texte-pale);
+  opacity: 0;
+  transition: opacity var(--d-survol);
+}
+
+.colonne-jour:hover .colonne-vide-zone .petit,
+.colonne-vide-zone:focus-visible .petit {
+  opacity: 1;
+}
+
+.tache-semaine-titre .texte-barrable::after {
+  display: none;
 }
