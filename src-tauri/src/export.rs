@@ -101,18 +101,23 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
     }
     let d = &s.donnees;
     let mut ids = HashSet::new();
-    // Objectifs : identifiants uniques, parent existant et d'un niveau supérieur.
+    // Objectifs : identifiants uniques et parent valable. Avant la V2.5 (schéma 4 et moins) :
+    // parent d'un niveau supérieur (le fichier est ensuite converti en caps et jalons à l'import).
+    // Ensuite : un cap sans parent, un jalon rattaché à un cap.
     let niveaux: BTreeMap<i64, usize> = d
         .objectifs
         .iter()
         .map(|o| (o.id, rang_niveau(&o.niveau).unwrap_or(usize::MAX)))
         .collect();
+    let types: BTreeMap<i64, &str> = d.objectifs.iter().map(|o| (o.id, o.type_.as_str())).collect();
+    let avec_caps = s.schema >= 5;
     for o in &d.objectifs {
         if !ids.insert(o.id) {
             return Err("identifiant_en_double".into());
         }
         valider_objectif(&SaisieObjectif {
             parent_id: o.parent_id,
+            type_: o.type_.clone(),
             niveau: o.niveau.clone(),
             titre: o.titre.clone(),
             description: o.description.clone(),
@@ -122,7 +127,16 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
             progression_manuelle: o.progression_manuelle,
             important: o.important,
         })?;
-        if let Some(p) = o.parent_id {
+        if avec_caps {
+            let bon = match (o.type_.as_str(), o.parent_id) {
+                ("cap", None) => true,
+                ("jalon", Some(p)) => types.get(&p) == Some(&"cap"),
+                _ => false,
+            };
+            if !bon {
+                return Err("parent_invalide".into());
+            }
+        } else if let Some(p) = o.parent_id {
             match niveaux.get(&p) {
                 Some(rp) if *rp < niveaux[&o.id] => {}
                 _ => return Err("parent_invalide".into()),
@@ -147,7 +161,11 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
             nom: h.nom.clone(),
             objectif: h.objectif.clone(),
             jours_par_semaine: h.jours_par_semaine,
+            cap_id: h.cap_id,
         })?;
+        if h.cap_id.is_some_and(|c| types.get(&c) != Some(&"cap")) {
+            return Err("cap_introuvable".into());
+        }
         if !date_valide(&h.depuis) {
             return Err("date_invalide".into());
         }
@@ -245,11 +263,11 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
     for o in &s.donnees.objectifs {
         tx.execute(
             "INSERT INTO objectifs (id, parent_id, niveau, titre, description, date_debut, date_fin, statut,
-                                    progression_manuelle, important, cree_le, modifie_le)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                                    progression_manuelle, important, cree_le, modifie_le, type)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 o.id, o.parent_id, o.niveau, o.titre.trim(), o.description, o.date_debut, o.date_fin,
-                o.statut, o.progression_manuelle, o.important as i64, o.cree_le, o.modifie_le
+                o.statut, o.progression_manuelle, o.important as i64, o.cree_le, o.modifie_le, o.type_
             ],
         )
         .map_err(e)?;
@@ -265,11 +283,11 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
         Some(liste) => {
             for h in liste {
                 tx.execute(
-                    "INSERT INTO habitudes (id, nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le)
-                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    "INSERT INTO habitudes (id, nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le, cap_id)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
                     params![
                         h.id, h.nom.trim(), h.objectif.trim(), h.jours_par_semaine, h.position, h.depuis,
-                        h.cree_le, h.modifie_le
+                        h.cree_le, h.modifie_le, h.cap_id
                     ],
                 )
                 .map_err(e)?;
@@ -336,6 +354,13 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
             .map_err(e)?;
         }
     }
+    // Sauvegarde plus ancienne que l'étape 7 : objectifs à quatre niveaux convertis en caps et
+    // jalons, et objectif à long terme écrit par l'utilisateur transformé en cap, comme lors de
+    // la migration 5. (Sur un fichier récent, la conversion ne change rien.)
+    tx.execute_batch(crate::db::SQL_CONVERSION_OBJECTIFS).map_err(e)?;
+    if s.schema < 5 {
+        tx.execute_batch(crate::db::SQL_CAP_DEPUIS_OBJECTIF_LONG_TERME).map_err(e)?;
+    }
     // Les exemples ne doivent jamais être réinjectés après un import.
     tx.execute(
         "INSERT INTO parametres (cle, valeur) VALUES ('demo_injectee', '1'), ('habitudes_initiales_creees', '1')
@@ -354,14 +379,16 @@ mod tests {
     use crate::modele::{SaisieTache, creer_tache, definir_parametre, definir_priorite};
     use crate::objectifs::{ajouter_etape, creer_objectif};
 
-    fn objectif(titre: &str, niveau: &str, parent_id: Option<i64>) -> SaisieObjectif {
+    /// Un cap (sans parent) ou un jalon de ce cap.
+    fn objectif(titre: &str, parent_id: Option<i64>) -> SaisieObjectif {
         SaisieObjectif {
             parent_id,
-            niveau: niveau.into(),
+            type_: if parent_id.is_some() { "jalon".into() } else { "cap".into() },
+            niveau: String::new(),
             titre: titre.into(),
             description: String::new(),
             date_debut: None,
-            date_fin: None,
+            date_fin: parent_id.map(|_| "2027-03-31".into()),
             statut: "en_cours".into(),
             progression_manuelle: None,
             important: true,
@@ -396,9 +423,9 @@ mod tests {
         )
         .unwrap();
         definir_parametre(&conn, "accent", "violet").unwrap();
-        // V2 : un objectif avec parent, une étape, une tâche liée, des habitudes cochées.
-        let lt = creer_objectif(&conn, &objectif("Long terme", "long_terme", None)).unwrap();
-        let mo = creer_objectif(&conn, &objectif("Mensuel", "mensuel", Some(lt.id))).unwrap();
+        // Un cap et son jalon, une étape, une tâche liée, des habitudes cochées, un rituel relié au cap.
+        let lt = creer_objectif(&conn, &objectif("Cap", None)).unwrap();
+        let mo = creer_objectif(&conn, &objectif("Jalon", Some(lt.id))).unwrap();
         ajouter_etape(&conn, mo.id, "Première étape").unwrap();
         creer_tache(
             &conn,
@@ -419,6 +446,12 @@ mod tests {
         )
         .unwrap();
         let h = &toutes_les_habitudes(&conn).unwrap()[0];
+        crate::habitudes::modifier_habitude(
+            &conn,
+            h.id,
+            &crate::habitudes::SaisieHabitude { nom: h.nom.clone(), objectif: h.objectif.clone(), jours_par_semaine: h.jours_par_semaine, cap_id: Some(lt.id) },
+        )
+        .unwrap();
         for j in ["2026-12-14", "2026-12-15", "2026-12-16"] {
             cocher(&conn, h.id, j, true, "2026-12-16").unwrap();
         }
@@ -445,6 +478,55 @@ mod tests {
         assert_eq!(copie.donnees.validations_habitude, original.donnees.validations_habitude);
         assert_eq!(copie.donnees.journees, original.donnees.journees);
         assert_eq!(copie.donnees.journees.len(), 1);
+        assert_eq!(copie.donnees.habitudes.as_ref().unwrap()[0].cap_id, Some(lt.id));
+        assert_eq!(copie.donnees.objectifs[1].type_, "jalon");
+    }
+
+    /// Une sauvegarde V2 à quatre niveaux (schéma 4, sans « type » ni cap des rituels) s'importe
+    /// et est convertie comme par la migration 5, objectif à long terme compris.
+    #[test]
+    fn un_export_a_quatre_niveaux_s_importe_en_caps_et_jalons() {
+        let d = dossier_temp("export-niveaux");
+        let (mut conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let mut json = serde_json::to_value(exporter(&conn).unwrap()).unwrap();
+        json["schema"] = 4.into();
+        let o = |id: i64, parent: Option<i64>, niveau: &str, titre: &str| {
+            serde_json::json!({ "id": id, "parent_id": parent, "niveau": niveau, "titre": titre, "description": "",
+                "date_debut": null, "date_fin": null, "statut": "en_cours", "progression_manuelle": null,
+                "important": false, "cree_le": "a", "modifie_le": "a" })
+        };
+        json["donnees"]["objectifs"] = serde_json::json!([
+            o(1, None, "long_terme", "Devenir développeur"),
+            o(2, Some(1), "annuel", "Finir la licence"),
+            o(3, Some(2), "mensuel", "Partiels"),
+            o(4, Some(3), "hebdomadaire", "Réviser"),
+        ]);
+        json["donnees"]["etapes_objectif"] = serde_json::json!([{ "id": 1, "objectif_id": 4, "titre": "Fiche", "faite": true, "position": 0 }]);
+        json["donnees"]["taches"][0]["objectif_id"] = 3.into();
+        json["donnees"]["parametres"]["objectif_long_terme"] = "Lancer mes applications".into();
+        json["donnees"]["parametres"]["objectif_long_terme_demo"] = "0".into();
+        for h in json["donnees"]["habitudes"].as_array_mut().unwrap() {
+            h.as_object_mut().unwrap().remove("cap_id");
+        }
+        let f = d.join("niveaux.json");
+        std::fs::write(&f, json.to_string()).unwrap();
+        let s = lire_sauvegarde(&f).unwrap();
+        importer(&mut conn, &s).unwrap();
+        let liste: Vec<(i64, String, Option<i64>)> =
+            crate::objectifs::tous_les_objectifs(&conn).unwrap().into_iter().map(|o| (o.id, o.type_, o.parent_id)).collect();
+        assert_eq!(
+            liste[..4],
+            [(1, "cap".into(), None), (2, "jalon".into(), Some(1)), (3, "jalon".into(), Some(1)), (4, "jalon".into(), Some(1))]
+        );
+        assert_eq!(liste.len(), 5, "cap créé depuis l'objectif à long terme");
+        let tous = crate::objectifs::tous_les_objectifs(&conn).unwrap();
+        assert_eq!(tous[4].titre, "Lancer mes applications");
+        assert_eq!(toutes_les_etapes(&conn).unwrap()[0].objectif_id, 4);
+        assert_eq!(lister_taches(&conn).unwrap().iter().filter(|t| t.objectif_id == Some(3)).count(), 1);
+        // Réimporter un export récent ne recrée pas le cap.
+        let recent = exporter(&conn).unwrap();
+        importer(&mut conn, &recent).unwrap();
+        assert_eq!(crate::objectifs::tous_les_objectifs(&conn).unwrap().len(), 5);
     }
 
     /// Une sauvegarde V2 (schéma 3, sans planification ni journées) s'importe ; ses priorités
@@ -516,8 +598,8 @@ mod tests {
     fn liens_incoherents_refuses() {
         let d = dossier_temp("liens");
         let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
-        let lt = creer_objectif(&conn, &objectif("LT", "long_terme", None)).unwrap();
-        creer_objectif(&conn, &objectif("Hebdo", "hebdomadaire", Some(lt.id))).unwrap();
+        let lt = creer_objectif(&conn, &objectif("Cap", None)).unwrap();
+        creer_objectif(&conn, &objectif("Jalon", Some(lt.id))).unwrap();
         let base = exporter(&conn).unwrap();
         let mut s = base.clone();
         s.donnees.taches[0].objectif_id = Some(42);
@@ -528,6 +610,10 @@ mod tests {
         let mut s = base.clone();
         s.donnees.validations_habitude.push(Validation { habitude_id: 999, date: "2026-12-16".into() });
         assert_eq!(valider(&s).unwrap_err(), "validation_invalide");
+        // Un rituel ne sert qu'un cap, pas un jalon.
+        let mut s = base.clone();
+        s.donnees.habitudes.as_mut().unwrap()[0].cap_id = Some(s.donnees.objectifs[1].id);
+        assert_eq!(valider(&s).unwrap_err(), "cap_introuvable");
         assert!(valider(&base).is_ok());
     }
 

@@ -208,7 +208,7 @@ export function FormulaireTache({
                 <option value="">{t.taches.aucunObjectif}</option>
                 {choix.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {t.objectifs.niveaux[o.niveau]} · {o.titre}
+                    {t.objectifs.types[o.type]} · {o.titre}
                   </option>
                 ))}
               </select>

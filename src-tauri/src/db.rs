@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 4;
+pub const VERSION_SCHEMA: i32 = 5;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
@@ -41,6 +41,48 @@ macro_rules! sql_conversion_priorites {
     };
 }
 pub const SQL_CONVERSION_PRIORITES: &str = sql_conversion_priorites!();
+
+/// Conversion des objectifs à quatre niveaux (V2) en caps et jalons (V2.5, étape 7).
+/// - Tout objectif sans parent est un cap ; tout objectif qui a un parent devient un jalon,
+///   rattaché à son ancêtre le plus haut (un cap). Étapes et tâches liées ne bougent pas.
+/// - La colonne `niveau` reste telle quelle, comme historique.
+/// Sans effet sur des données déjà converties. Utilisée par la migration 5 et par l'import JSON.
+macro_rules! sql_conversion_objectifs {
+    () => {
+        r#"
+    UPDATE objectifs SET type = 'jalon' WHERE parent_id IS NOT NULL AND type <> 'jalon';
+    UPDATE objectifs SET type = 'cap' WHERE parent_id IS NULL AND type <> 'cap';
+    UPDATE objectifs SET parent_id = (
+        WITH RECURSIVE chaine(id, parent) AS (
+            SELECT o.id, o.parent_id FROM objectifs o WHERE o.id = objectifs.parent_id
+            UNION ALL
+            SELECT o.id, o.parent_id FROM objectifs o JOIN chaine c ON o.id = c.parent
+        )
+        SELECT id FROM chaine WHERE parent IS NULL LIMIT 1
+    )
+    WHERE parent_id IS NOT NULL;
+    "#
+    };
+}
+pub const SQL_CONVERSION_OBJECTIFS: &str = sql_conversion_objectifs!();
+
+/// L'ancien « objectif à long terme » en texte libre devient un cap, s'il a été écrit par
+/// l'utilisateur (pas le texte d'exemple du premier lancement) et qu'aucun cap ne porte déjà ce
+/// titre. Le paramètre reste dans la base, mais n'est plus utilisé.
+macro_rules! sql_cap_depuis_objectif_long_terme {
+    () => {
+        r#"
+    INSERT INTO objectifs (parent_id, niveau, type, titre, description, statut, important, cree_le, modifie_le)
+    SELECT NULL, 'long_terme', 'cap', substr(trim(valeur), 1, 200), '', 'en_cours', 0,
+           strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now')
+    FROM parametres
+    WHERE cle = 'objectif_long_terme' AND trim(valeur) <> ''
+      AND COALESCE((SELECT valeur FROM parametres WHERE cle = 'objectif_long_terme_demo'), '0') <> '1'
+      AND NOT EXISTS (SELECT 1 FROM objectifs WHERE type = 'cap' AND titre = substr(trim(parametres.valeur), 1, 200));
+    "#
+    };
+}
+pub const SQL_CAP_DEPUIS_OBJECTIF_LONG_TERME: &str = sql_cap_depuis_objectif_long_terme!();
 
 /// Migrations, dans l'ordre. La migration d'indice 0 amène le schéma en version 1, etc.
 /// Ne jamais modifier une migration déjà livrée : en ajouter une nouvelle à la fin.
@@ -166,6 +208,17 @@ const MIGRATIONS: &[&str] = &[
     );
     "#,
         sql_conversion_priorites!()
+    ),
+    // Version 5 (V2.5, étape 7) : caps et jalons. Type de chaque objectif (la colonne niveau reste
+    // comme historique), conversion des quatre niveaux, cap créé depuis l'objectif à long terme,
+    // et cap servi par un rituel (facultatif).
+    concat!(
+        r#"
+    ALTER TABLE objectifs ADD COLUMN type TEXT NOT NULL DEFAULT 'cap' CHECK (type IN ('cap','jalon'));
+    ALTER TABLE habitudes ADD COLUMN cap_id INTEGER REFERENCES objectifs(id) ON DELETE SET NULL;
+    "#,
+        sql_conversion_objectifs!(),
+        sql_cap_depuis_objectif_long_terme!()
     ),
 ];
 
@@ -622,6 +675,114 @@ mod tests {
         assert_eq!(avant[..3], apres[..3]);
         assert_eq!(empreinte_avant, empreinte(&conn));
         println!("habitudes : {}", compter(&conn, "habitudes"));
+        println!("caps et jalons :");
+        let mut st = conn
+            .prepare(
+                "SELECT c.titre, c.niveau, c.statut,
+                        (SELECT group_concat(j.titre || ' [' || j.niveau || IFNULL(', ' || j.date_fin, '') || ']', ' ; ')
+                         FROM objectifs j WHERE j.parent_id = c.id)
+                 FROM objectifs c WHERE c.type = 'cap' ORDER BY c.id",
+            )
+            .unwrap();
+        for l in st
+            .query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?, r.get::<_, Option<String>>(3)?)))
+            .unwrap()
+        {
+            let (titre, niveau, statut, jalons) = l.unwrap();
+            println!("  cap « {titre} » (ancien niveau {niveau}, {statut}) : jalons = {}", jalons.unwrap_or("aucun".into()));
+        }
+        println!("objectifs : {}, jalons sans cap : {}", compter(&conn, "objectifs"), compter(&conn, "objectifs WHERE type = 'jalon' AND parent_id IS NULL"));
+    }
+
+    /// Base en schéma 4 (V2) avec les quatre niveaux, des étapes, des tâches liées et un rituel.
+    fn base_v4_avec_objectifs(chemins: &Chemins, long_terme: Option<(&str, &str)>) {
+        let mut conn = Connection::open(&chemins.base).unwrap();
+        for (i, sql) in MIGRATIONS[..4].iter().enumerate() {
+            let tx = conn.transaction().unwrap();
+            tx.execute_batch(sql).unwrap();
+            tx.pragma_update(None, "user_version", i as i32 + 1).unwrap();
+            tx.commit().unwrap();
+        }
+        conn.execute_batch(
+            "INSERT INTO objectifs (id, parent_id, niveau, titre, statut, cree_le, modifie_le, date_fin) VALUES
+                (1, NULL, 'long_terme', 'Devenir développeur', 'en_cours', 'a', 'a', NULL),
+                (2, 1, 'annuel', 'Finir la licence', 'en_cours', 'a', 'a', '2027-07-01'),
+                (3, 2, 'mensuel', 'Valider les partiels', 'en_cours', 'a', 'a', '2027-01-31'),
+                (4, 3, 'hebdomadaire', 'Réviser le réseau', 'atteint', 'a', 'a', '2027-01-10'),
+                (5, NULL, 'annuel', 'Courir un semi', 'en_pause', 'a', 'a', NULL),
+                (6, 5, 'hebdomadaire', 'Trois sorties', 'en_cours', 'a', 'a', NULL);
+             INSERT INTO etapes_objectif (objectif_id, titre, faite, position) VALUES (3, 'Fiche 1', 1, 0), (4, 'Exos', 0, 0), (1, 'Choisir', 1, 0);
+             INSERT INTO taches (titre, statut, position, cree_le, modifie_le, objectif_id) VALUES
+                ('T1', 'termine', 0, 'a', 'a', 4), ('T2', 'a_faire', 1, 'a', 'a', 2), ('T3', 'a_faire', 2, 'a', 'a', NULL);
+             INSERT INTO habitudes (nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le)
+                VALUES ('Lecture', '', 7, 0, '2026-12-01', 'a', 'a');
+             INSERT INTO parametres (cle, valeur) VALUES ('demo_injectee', '1'), ('habitudes_initiales_creees', '1');",
+        )
+        .unwrap();
+        if let Some((texte, demo)) = long_terme {
+            conn.execute(
+                "INSERT INTO parametres (cle, valeur) VALUES ('objectif_long_terme', ?1), ('objectif_long_terme_demo', ?2)",
+                params![texte, demo],
+            )
+            .unwrap();
+        }
+    }
+
+    #[test]
+    fn migration_5_convertit_les_niveaux_en_caps_et_jalons() {
+        let d = dossier_temp("v4-vers-v5");
+        let chemins = Chemins::depuis_dossier(&d);
+        base_v4_avec_objectifs(&chemins, Some(("  Lancer mes applications  ", "0")));
+        let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        let copie = Connection::open(sauvegarde.unwrap()).unwrap();
+        assert_eq!(copie.query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0)).unwrap(), 4);
+
+        let liste: Vec<(i64, String, Option<i64>, String)> = {
+            let mut st = conn.prepare("SELECT id, type, parent_id, niveau FROM objectifs ORDER BY id").unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))).unwrap().map(|x| x.unwrap()).collect()
+        };
+        assert_eq!(
+            liste,
+            vec![
+                (1, "cap".into(), None, "long_terme".into()),
+                (2, "jalon".into(), Some(1), "annuel".into()),
+                (3, "jalon".into(), Some(1), "mensuel".into()),
+                (4, "jalon".into(), Some(1), "hebdomadaire".into()),
+                (5, "cap".into(), None, "annuel".into()),
+                (6, "jalon".into(), Some(5), "hebdomadaire".into()),
+                (7, "cap".into(), None, "long_terme".into()),
+            ]
+        );
+        // Le cap créé depuis l'objectif à long terme ; le paramètre reste dans la base.
+        assert_eq!(compter(&conn, "objectifs WHERE id = 7 AND titre = 'Lancer mes applications'"), 1);
+        assert_eq!(compter(&conn, "parametres WHERE cle = 'objectif_long_terme'"), 1);
+        // Rien n'est perdu : étapes et tâches toujours attachées au même objectif.
+        assert_eq!(compter(&conn, "etapes_objectif"), 3);
+        assert_eq!(compter(&conn, "etapes_objectif WHERE objectif_id = 4"), 1);
+        assert_eq!(compter(&conn, "taches WHERE objectif_id = 4 AND titre = 'T1'"), 1);
+        assert_eq!(compter(&conn, "taches WHERE objectif_id = 2 AND titre = 'T2'"), 1);
+        assert_eq!(compter(&conn, "taches"), 3);
+        assert_eq!(compter(&conn, "habitudes WHERE nom = 'Lecture' AND cap_id IS NULL"), 1);
+        // Un redémarrage ne recrée pas le cap.
+        drop(conn);
+        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        assert_eq!(compter(&conn, "objectifs"), 7);
+    }
+
+    #[test]
+    fn migration_5_ignore_le_texte_d_exemple_et_les_doublons() {
+        // Texte d'exemple du premier lancement : pas de cap.
+        let d = dossier_temp("v4-vers-v5-demo");
+        let chemins = Chemins::depuis_dossier(&d);
+        base_v4_avec_objectifs(&chemins, Some(("Devenir développeur autonome", "1")));
+        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        assert_eq!(compter(&conn, "objectifs WHERE type = 'cap'"), 2);
+        // Un cap porte déjà ce titre : pas de doublon.
+        let d = dossier_temp("v4-vers-v5-doublon");
+        let chemins = Chemins::depuis_dossier(&d);
+        base_v4_avec_objectifs(&chemins, Some(("Devenir développeur", "0")));
+        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        assert_eq!(compter(&conn, "objectifs WHERE type = 'cap'"), 2);
     }
 
     #[test]

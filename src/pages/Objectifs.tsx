@@ -1,7 +1,7 @@
-// Objectifs (V2) : arbre long terme > annuel > mensuel > hebdomadaire, étapes, tâches liées, progression.
+// Objectifs (V2.5, étape 7) : des caps et leurs jalons datés, étapes, tâches liées, progression.
 import { useEffect, useMemo, useState } from "react";
 import { useApp } from "../contexte";
-import { NIVEAUX, type Etape, type Niveau, type Objectif, type Tache } from "../lib/api";
+import { type Etape, type Objectif, type Tache, type TypeObjectif } from "../lib/api";
 import { useDonnees } from "../magasin";
 import { formaterJour } from "../lib/dates";
 import { FormulaireObjectif } from "../composants/FormulaireObjectif";
@@ -12,8 +12,8 @@ const actif = (o: Objectif) => o.statut === "en_cours" || o.statut === "en_pause
 
 export function Objectifs() {
   const { t } = useApp();
-  const { objectifs, taches, recharger, supprimer } = useDonnees();
-  const [filtreNiveau, setFiltreNiveau] = useState<Niveau | "">("");
+  const { objectifs, taches, recharger, supprimer, jour } = useDonnees();
+  const [filtreNiveau, setFiltreNiveau] = useState<TypeObjectif | "">("");
   const [afficherTermines, setAfficherTermines] = useState(false);
   const [ouverts, setOuverts] = useState<Set<number>>(new Set());
   const [edition, setEdition] = useState<{ objectif?: Objectif; parent?: Objectif } | null>(null);
@@ -21,11 +21,14 @@ export function Objectifs() {
 
   const visibles = useMemo(
     () =>
-      objectifs.filter((o) => (afficherTermines || actif(o)) && (!filtreNiveau || o.niveau === filtreNiveau)),
+      objectifs.filter((o) => (afficherTermines || actif(o)) && (!filtreNiveau || o.type === filtreNiveau)),
     [objectifs, afficherTermines, filtreNiveau],
   );
 
-  // Vue en arbre (tous les niveaux) ou liste à plat (un seul niveau).
+  // Au-delà de trois caps en cours, un conseil discret (aucune limite technique).
+  const capsEnCours = objectifs.filter((o) => o.type === "cap" && o.statut === "en_cours").length;
+
+  // Vue en arbre (caps et leurs jalons) ou liste à plat (un seul type).
   const idsVisibles = new Set(visibles.map((o) => o.id));
   const racines = filtreNiveau
     ? visibles
@@ -46,6 +49,7 @@ export function Objectifs() {
         objectif={o}
         taches={taches.filter((x) => x.objectif_id === o.id)}
         sousObjectifs={objectifs.filter((x) => x.parent_id === o.id).length}
+        depasse={o.type === "jalon" && !!o.date_fin && o.date_fin < jour && actif(o)}
         ouvert={ouverts.has(o.id)}
         onBasculer={() => basculer(o.id)}
         onModifier={() => setEdition({ objectif: o })}
@@ -77,14 +81,15 @@ export function Objectifs() {
         </div>
       ) : (
         <>
+          {capsEnCours > 3 && <p className="conseil-caps">{t.objectifs.tropDeCaps(capsEnCours)}</p>}
           <div className="barre-filtres">
             <div className="segments">
               <button className={filtreNiveau === "" ? "actif" : ""} onClick={() => setFiltreNiveau("")}>
-                {t.objectifs.tousNiveaux}
+                {t.objectifs.tous}
               </button>
-              {NIVEAUX.map((n) => (
+              {(["cap", "jalon"] as TypeObjectif[]).map((n) => (
                 <button key={n} className={filtreNiveau === n ? "actif" : ""} onClick={() => setFiltreNiveau(n)}>
-                  {t.objectifs.niveaux[n]}
+                  {t.objectifs.typesPluriel[n]}
                 </button>
               ))}
             </div>
@@ -146,6 +151,7 @@ interface PropsCarte {
   objectif: Objectif;
   taches: Tache[];
   sousObjectifs: number;
+  depasse: boolean;
   ouvert: boolean;
   onBasculer: () => void;
   onModifier: () => void;
@@ -170,7 +176,7 @@ function CarteObjectif(p: PropsCarte) {
   }
 
   return (
-    <article className={`carte carte-objectif niveau-${o.niveau}${actif(o) ? "" : " inactif"}`}>
+    <article className={`carte carte-objectif type-${o.type}${actif(o) ? "" : " inactif"}`}>
       <div className="objectif-ligne">
         <button
           className="bouton-icone"
@@ -188,7 +194,12 @@ function CarteObjectif(p: PropsCarte) {
             <button className="objectif-titre" onClick={p.onBasculer}>
               {o.titre}
             </button>
-            <span className="etiquette etiquette-niveau">{t.objectifs.niveaux[o.niveau]}</span>
+            <span className="etiquette etiquette-niveau">{t.objectifs.types[o.type]}</span>
+            {p.depasse && (
+              <span className="jalon-depasse">
+                <span className="point-urgent" aria-hidden="true" /> {t.objectifs.jalonDepasse}
+              </span>
+            )}
             {o.statut !== "en_cours" && <span className={`etiquette statut-${o.statut}`}>{t.objectifs.statuts[o.statut]}</span>}
             {o.important && <span className="etiquette etiquette-important">★ {t.objectifs.important}</span>}
           </div>
@@ -197,7 +208,7 @@ function CarteObjectif(p: PropsCarte) {
               periode,
               o.etapes.length ? t.objectifs.resumeEtapes(etapesFaites, o.etapes.length) : "",
               o.taches_liees ? t.objectifs.resumeTaches(o.taches_terminees, o.taches_liees) : "",
-              p.sousObjectifs ? `${t.objectifs.sousObjectifs} : ${p.sousObjectifs}` : "",
+              p.sousObjectifs ? `${t.objectifs.jalons} : ${p.sousObjectifs}` : "",
             ]
               .filter(Boolean)
               .join(" · ")}
@@ -212,8 +223,8 @@ function CarteObjectif(p: PropsCarte) {
           </span>
         </div>
         <div className="objectif-actions">
-          {o.niveau !== "hebdomadaire" && (
-            <button className="bouton-icone" title={t.objectifs.nouveau} aria-label={t.objectifs.nouveau} onClick={p.onSousObjectif}>
+          {o.type === "cap" && (
+            <button className="bouton-icone" title={t.objectifs.nouveauJalon} aria-label={t.objectifs.nouveauJalon} onClick={p.onSousObjectif}>
               <Icone nom="plus" taille={16} />
             </button>
           )}

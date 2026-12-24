@@ -1,6 +1,7 @@
 // Formulaire de création / modification d'une habitude (dans une modale).
 import { useState, type FormEvent } from "react";
 import { useApp } from "../contexte";
+import { useDonnees } from "../magasin";
 import { api, type Habitude, type SaisieHabitude } from "../lib/api";
 import { Modale } from "./Modale";
 
@@ -12,10 +13,16 @@ interface Props {
 
 export function FormulaireHabitude({ habitude, onFermer, onEnregistre }: Props) {
   const { t, messageErreur } = useApp();
+  const { objectifs } = useDonnees();
+  // Caps proposés : ceux qui ne sont ni atteints ni abandonnés, et celui déjà choisi.
+  const caps = objectifs.filter(
+    (o) => o.type === "cap" && (o.statut === "en_cours" || o.statut === "en_pause" || o.id === habitude?.cap_id),
+  );
   const [saisie, setSaisie] = useState<SaisieHabitude>(() => ({
     nom: habitude?.nom ?? "",
     objectif: habitude?.objectif ?? "",
     jours_par_semaine: habitude?.jours_par_semaine ?? 7,
+    cap_id: habitude?.cap_id ?? null,
   }));
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
@@ -77,6 +84,24 @@ export function FormulaireHabitude({ habitude, onFermer, onEnregistre }: Props) 
               ))}
             </select>
           </label>
+          {caps.length > 0 && (
+            <label className="champ">
+              <span>
+                {c.cap} <em>({t.commun.facultatif})</em>
+              </span>
+              <select
+                value={saisie.cap_id ?? ""}
+                onChange={(e) => setSaisie((s) => ({ ...s, cap_id: e.target.value ? Number(e.target.value) : null }))}
+              >
+                <option value="">{t.habitudes.aucunCap}</option>
+                {caps.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.titre}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {erreur && (
             <p className="message-erreur" role="alert">
               {erreur}

@@ -26,6 +26,9 @@ pub struct Habitude {
     pub depuis: String,
     pub cree_le: String,
     pub modifie_le: String,
+    /// Le cap que ce rituel sert (V2.5, étape 7), facultatif.
+    #[serde(default)]
+    pub cap_id: Option<i64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -64,6 +67,8 @@ pub struct SaisieHabitude {
     #[serde(default)]
     pub objectif: String,
     pub jours_par_semaine: i64,
+    #[serde(default)]
+    pub cap_id: Option<i64>,
 }
 
 pub fn valider_habitude(s: &SaisieHabitude) -> Result<SaisieHabitude, String> {
@@ -75,7 +80,17 @@ pub fn valider_habitude(s: &SaisieHabitude) -> Result<SaisieHabitude, String> {
     if !(1..=7).contains(&s.jours_par_semaine) {
         return Err("frequence_invalide".into());
     }
-    Ok(SaisieHabitude { nom, objectif, jours_par_semaine: s.jours_par_semaine })
+    Ok(SaisieHabitude { nom, objectif, jours_par_semaine: s.jours_par_semaine, cap_id: s.cap_id })
+}
+
+/// Le cap servi doit exister et être un cap (pas un jalon).
+fn verifier_cap(conn: &Connection, cap_id: Option<i64>) -> Result<(), String> {
+    let Some(id) = cap_id else { return Ok(()) };
+    let est_cap = conn
+        .query_row("SELECT type = 'cap' FROM objectifs WHERE id = ?1", params![id], |r| r.get::<_, bool>(0))
+        .optional()
+        .map_err(|e| e.to_string())?;
+    if est_cap == Some(true) { Ok(()) } else { Err("cap_introuvable".into()) }
 }
 
 // ---------- Calculs ----------
@@ -167,7 +182,7 @@ pub fn calculer_stats(dates: &BTreeSet<i64>, jours_par_semaine: i64, depuis: i64
 
 // ---------- Base de données ----------
 
-const COLONNES: &str = "id, nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le";
+const COLONNES: &str = "id, nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le, cap_id";
 
 fn ligne_habitude(r: &Row) -> rusqlite::Result<Habitude> {
     Ok(Habitude {
@@ -179,6 +194,7 @@ fn ligne_habitude(r: &Row) -> rusqlite::Result<Habitude> {
         depuis: r.get(5)?,
         cree_le: r.get(6)?,
         modifie_le: r.get(7)?,
+        cap_id: r.get(8)?,
     })
 }
 
@@ -235,13 +251,14 @@ pub fn lister_habitudes(conn: &Connection, jour: &str) -> Result<Vec<HabitudeSui
 
 pub fn creer_habitude(conn: &Connection, saisie: &SaisieHabitude) -> Result<Habitude, String> {
     let s = valider_habitude(saisie)?;
+    verifier_cap(conn, s.cap_id)?;
     conn.execute(
         &format!(
-            "INSERT INTO habitudes (nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le)
+            "INSERT INTO habitudes (nom, objectif, jours_par_semaine, position, depuis, cree_le, modifie_le, cap_id)
              VALUES (?1, ?2, ?3, (SELECT COALESCE(MAX(position), -1) + 1 FROM habitudes),
-                     date('now','+1 hour'), {SQL_MAINTENANT}, {SQL_MAINTENANT})"
+                     date('now','+1 hour'), {SQL_MAINTENANT}, {SQL_MAINTENANT}, ?4)"
         ),
-        params![s.nom, s.objectif, s.jours_par_semaine],
+        params![s.nom, s.objectif, s.jours_par_semaine, s.cap_id],
     )
     .map_err(|e| e.to_string())?;
     lire_habitude(conn, conn.last_insert_rowid())
@@ -249,13 +266,14 @@ pub fn creer_habitude(conn: &Connection, saisie: &SaisieHabitude) -> Result<Habi
 
 pub fn modifier_habitude(conn: &Connection, id: i64, saisie: &SaisieHabitude) -> Result<Habitude, String> {
     let s = valider_habitude(saisie)?;
+    verifier_cap(conn, s.cap_id)?;
     let n = conn
         .execute(
             &format!(
-                "UPDATE habitudes SET nom = ?1, objectif = ?2, jours_par_semaine = ?3,
-                        modifie_le = {SQL_MAINTENANT} WHERE id = ?4"
+                "UPDATE habitudes SET nom = ?1, objectif = ?2, jours_par_semaine = ?3, cap_id = ?4,
+                        modifie_le = {SQL_MAINTENANT} WHERE id = ?5"
             ),
-            params![s.nom, s.objectif, s.jours_par_semaine, id],
+            params![s.nom, s.objectif, s.jours_par_semaine, s.cap_id, id],
         )
         .map_err(|e| e.to_string())?;
     if n == 0 {
@@ -424,13 +442,26 @@ mod tests {
     fn crud_et_cocher() {
         let d = dossier_temp("cocher");
         let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
-        let mut s = SaisieHabitude { nom: "Méditation".into(), objectif: "10 min".into(), jours_par_semaine: 8 };
+        let mut s = SaisieHabitude { nom: "Méditation".into(), objectif: "10 min".into(), jours_par_semaine: 8, cap_id: None };
         assert_eq!(creer_habitude(&conn, &s).unwrap_err(), "frequence_invalide");
         s.jours_par_semaine = 7;
         let h = creer_habitude(&conn, &s).unwrap();
         assert_eq!(h.position, 6);
         s.nom = "Méditer".into();
         assert_eq!(modifier_habitude(&conn, h.id, &s).unwrap().nom, "Méditer");
+
+        // Cap servi : il doit exister et être un cap ; supprimer le cap détache le rituel.
+        use crate::objectifs::{creer_objectif, supprimer_objectif, tests::saisie};
+        let cap = creer_objectif(&conn, &saisie("Être en forme", None)).unwrap();
+        let jalon = creer_objectif(&conn, &saisie("Semi en mars", Some(cap.id))).unwrap();
+        s.cap_id = Some(jalon.id);
+        assert_eq!(modifier_habitude(&conn, h.id, &s).unwrap_err(), "cap_introuvable");
+        s.cap_id = Some(999);
+        assert_eq!(modifier_habitude(&conn, h.id, &s).unwrap_err(), "cap_introuvable");
+        s.cap_id = Some(cap.id);
+        assert_eq!(modifier_habitude(&conn, h.id, &s).unwrap().cap_id, Some(cap.id));
+        supprimer_objectif(&conn, cap.id).unwrap();
+        assert_eq!(lire_habitude(&conn, h.id).unwrap().cap_id, None);
 
         let aujourdhui = "2026-12-16";
         assert_eq!(cocher(&conn, h.id, "2026-12-17", true, aujourdhui).unwrap_err(), "date_future");

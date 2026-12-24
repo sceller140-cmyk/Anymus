@@ -1391,14 +1391,23 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   border-left: 3px solid var(--accent);
 }
 
-.carte-objectif.niveau-annuel {
-  border-left-color: color-mix(in srgb, var(--accent) 75%, transparent);
+.carte-objectif.type-jalon {
+  border-left-color: color-mix(in srgb, var(--accent) 45%, transparent);
 }
-.carte-objectif.niveau-mensuel {
-  border-left-color: color-mix(in srgb, var(--accent) 50%, transparent);
+
+/* Jalon dont la date cible est passée sans être atteint : signalé discrètement. */
+.jalon-depasse {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--texte-doux);
 }
-.carte-objectif.niveau-hebdomadaire {
-  border-left-color: color-mix(in srgb, var(--accent) 30%, transparent);
+
+.conseil-caps {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--texte-doux);
 }
 
 .carte-objectif.inactif {

@@ -54,7 +54,7 @@ export interface Annonce {
 const DEPENDANCES: Record<TypeElement, Liste[]> = {
   tache: ["taches", "objectifs"],
   evenement: ["evenements"],
-  objectif: ["objectifs", "taches"],
+  objectif: ["objectifs", "taches", "habitudes"],
   etape: ["objectifs"],
   habitude: ["habitudes"],
 };

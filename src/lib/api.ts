@@ -99,7 +99,10 @@ export interface ResumeImport {
 
 // ----- V2 : objectifs -----
 
+/** Ancien niveau (V2), gardé comme historique depuis l'étape 7 de la V2.5. */
 export type Niveau = "long_terme" | "annuel" | "mensuel" | "hebdomadaire";
+/** Un cap (but de fond) ou un jalon daté qui appartient à un cap. */
+export type TypeObjectif = "cap" | "jalon";
 export type StatutObjectif = "en_cours" | "en_pause" | "atteint" | "abandonne";
 export const NIVEAUX: Niveau[] = ["long_terme", "annuel", "mensuel", "hebdomadaire"];
 export const STATUTS_OBJECTIF: StatutObjectif[] = ["en_cours", "en_pause", "atteint", "abandonne"];
@@ -114,7 +117,8 @@ export interface Etape {
 
 export interface Objectif {
   id: number;
-  parent_id: number | null;
+  parent_id: number | null; // le cap d'un jalon
+  type: TypeObjectif;
   niveau: Niveau;
   titre: string;
   description: string;
@@ -135,7 +139,7 @@ export interface Objectif {
 
 export interface SaisieObjectif {
   parent_id: number | null;
-  niveau: Niveau;
+  type: TypeObjectif;
   titre: string;
   description: string;
   date_debut: string | null;
@@ -171,12 +175,14 @@ export interface Habitude {
   modifie_le: string;
   validations: string[]; // dates AAAA-MM-JJ cochées
   stats: StatsHabitude;
+  cap_id: number | null; // le cap que ce rituel sert
 }
 
 export interface SaisieHabitude {
   nom: string;
   objectif: string;
   jours_par_semaine: number;
+  cap_id: number | null;
 }
 
 export type Parametres = Record<string, string>;

@@ -1,42 +1,23 @@
-// Formulaire de création / modification d'un objectif (dans une modale).
+// Formulaire de création / modification d'un objectif (dans une modale) : un cap, ou un jalon
+// daté qui appartient à un cap (V2.5, étape 7).
 import { useState, type FormEvent } from "react";
 import { useApp } from "../contexte";
-import { api, NIVEAUX, STATUTS_OBJECTIF, type Niveau, type Objectif, type SaisieObjectif } from "../lib/api";
+import { api, STATUTS_OBJECTIF, type Objectif, type SaisieObjectif, type TypeObjectif } from "../lib/api";
 import { Modale } from "./Modale";
 
 interface Props {
   objectif?: Objectif; // absent = nouvel objectif
-  parentInitial?: Objectif; // pour créer directement un sous-objectif
+  parentInitial?: Objectif; // pour créer directement un jalon de ce cap
   objectifs: Objectif[];
   onFermer: () => void;
   onEnregistre: () => void;
 }
 
-const rang = (n: Niveau) => NIVEAUX.indexOf(n);
-
-/** Identifiants de l'objectif et de tous ses descendants (ils ne peuvent pas devenir son parent). */
-function descendants(id: number, objectifs: Objectif[]): Set<number> {
-  const res = new Set([id]);
-  let ajoute = true;
-  while (ajoute) {
-    ajoute = false;
-    for (const o of objectifs)
-      if (o.parent_id !== null && res.has(o.parent_id) && !res.has(o.id)) {
-        res.add(o.id);
-        ajoute = true;
-      }
-  }
-  return res;
-}
-
 export function FormulaireObjectif({ objectif, parentInitial, objectifs, onFermer, onEnregistre }: Props) {
   const { t, messageErreur } = useApp();
-  const niveauParDefaut: Niveau = parentInitial
-    ? NIVEAUX[Math.min(rang(parentInitial.niveau) + 1, NIVEAUX.length - 1)]
-    : "long_terme";
   const [saisie, setSaisie] = useState<SaisieObjectif>(() => ({
     parent_id: objectif?.parent_id ?? parentInitial?.id ?? null,
-    niveau: objectif?.niveau ?? niveauParDefaut,
+    type: objectif?.type ?? (parentInitial ? "jalon" : "cap"),
     titre: objectif?.titre ?? "",
     description: objectif?.description ?? "",
     date_debut: objectif?.date_debut ?? null,
@@ -51,23 +32,26 @@ export function FormulaireObjectif({ objectif, parentInitial, objectifs, onFerme
   const maj = <K extends keyof SaisieObjectif>(cle: K, valeur: SaisieObjectif[K]) =>
     setSaisie((s) => ({ ...s, [cle]: valeur }));
 
-  // Parents possibles : niveau strictement supérieur, et jamais l'objectif lui-même ou un de ses descendants.
-  const exclus = objectif ? descendants(objectif.id, objectifs) : new Set<number>();
-  const parents = objectifs.filter((o) => rang(o.niveau) < rang(saisie.niveau) && !exclus.has(o.id));
+  // Caps possibles pour un jalon (jamais l'objectif lui-même).
+  const caps = objectifs.filter((o) => o.type === "cap" && o.id !== objectif?.id);
+  const aDesJalons = !!objectif && objectifs.some((o) => o.parent_id === objectif.id);
+  const jalon = saisie.type === "jalon";
 
-  function changerNiveau(niveau: Niveau) {
-    setSaisie((s) => {
-      const parent = objectifs.find((o) => o.id === s.parent_id);
-      // Un parent devenu incompatible est retiré.
-      const garder = parent && rang(parent.niveau) < rang(niveau);
-      return { ...s, niveau, parent_id: garder ? s.parent_id : null };
-    });
-  }
+  const changerType = (type: TypeObjectif) =>
+    setSaisie((s) => ({ ...s, type, parent_id: type === "cap" ? null : (s.parent_id ?? caps[0]?.id ?? null) }));
 
   async function soumettre(e: FormEvent) {
     e.preventDefault();
     if (!saisie.titre.trim()) {
       setErreur(t.formulaire.titreObligatoire);
+      return;
+    }
+    if (jalon && saisie.parent_id === null) {
+      setErreur(t.erreurs.jalon_sans_cap);
+      return;
+    }
+    if (jalon && !saisie.date_fin) {
+      setErreur(t.erreurs.jalon_sans_date);
       return;
     }
     setEnvoi(true);
@@ -86,7 +70,7 @@ export function FormulaireObjectif({ objectif, parentInitial, objectifs, onFerme
   const c = t.objectifs.champs;
   const manuel = saisie.progression_manuelle !== null;
   return (
-    <Modale titre={objectif ? t.objectifs.modifierObjectif : t.objectifs.nouveau} onFermer={onFermer} largeur={580}>
+    <Modale titre={objectif ? t.objectifs.modifierObjectif : jalon ? t.objectifs.nouveauJalon : t.objectifs.nouveau} onFermer={onFermer} largeur={580}>
       <form onSubmit={soumettre} noValidate>
         <div className="modale-corps formulaire">
           <label className="champ">
@@ -105,34 +89,44 @@ export function FormulaireObjectif({ objectif, parentInitial, objectifs, onFerme
             </span>
             <textarea rows={2} value={saisie.description} onChange={(e) => maj("description", e.target.value)} />
           </label>
-          <div className="champs-ligne">
+          <div className="champ" role="group" aria-label={c.type}>
+            <span>{c.type}</span>
+            <div className="segments">
+              {(["cap", "jalon"] as TypeObjectif[]).map((ty) => (
+                <button
+                  key={ty}
+                  type="button"
+                  className={saisie.type === ty ? "actif" : ""}
+                  disabled={ty === "jalon" && (aDesJalons || caps.length === 0)}
+                  onClick={() => changerType(ty)}
+                >
+                  {t.objectifs.types[ty]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="aide aide-formulaire">
+            {aDesJalons ? t.objectifs.capAvecJalons : caps.length === 0 && !jalon ? `${t.objectifs.typeAide} ${t.objectifs.aucunCap}` : t.objectifs.typeAide}
+          </p>
+          {jalon && (
             <label className="champ">
-              <span>{c.niveau}</span>
-              <select value={saisie.niveau} onChange={(e) => changerNiveau(e.target.value as Niveau)}>
-                {NIVEAUX.map((n) => (
-                  <option key={n} value={n}>
-                    {t.objectifs.niveaux[n]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="champ">
-              <span>{c.parent}</span>
+              <span>{c.cap}</span>
               <select
                 value={saisie.parent_id ?? ""}
                 onChange={(e) => maj("parent_id", e.target.value ? Number(e.target.value) : null)}
-                disabled={parents.length === 0}
+                aria-invalid={!!erreur && saisie.parent_id === null}
               >
-                <option value="">{t.objectifs.aucunParent}</option>
-                {parents.map((o) => (
+                <option value="" disabled>
+                  {t.objectifs.choisirCap}
+                </option>
+                {caps.map((o) => (
                   <option key={o.id} value={o.id}>
-                    {t.objectifs.niveaux[o.niveau]} · {o.titre}
+                    {o.titre}
                   </option>
                 ))}
               </select>
             </label>
-          </div>
-          <p className="aide aide-formulaire">{t.objectifs.parentAide}</p>
+          )}
           <div className="champs-ligne trois">
             <label className="champ">
               <span>
@@ -141,10 +135,19 @@ export function FormulaireObjectif({ objectif, parentInitial, objectifs, onFerme
               <input type="date" value={saisie.date_debut ?? ""} onChange={(e) => maj("date_debut", e.target.value || null)} />
             </label>
             <label className="champ">
-              <span>
-                {c.fin} <em>({t.commun.facultatif})</em>
-              </span>
-              <input type="date" value={saisie.date_fin ?? ""} onChange={(e) => maj("date_fin", e.target.value || null)} />
+              {jalon ? (
+                <span>{c.dateCible}</span>
+              ) : (
+                <span>
+                  {c.fin} <em>({t.commun.facultatif})</em>
+                </span>
+              )}
+              <input
+                type="date"
+                value={saisie.date_fin ?? ""}
+                onChange={(e) => maj("date_fin", e.target.value || null)}
+                aria-invalid={!!erreur && jalon && !saisie.date_fin}
+              />
             </label>
             <label className="champ">
               <span>{c.statut}</span>

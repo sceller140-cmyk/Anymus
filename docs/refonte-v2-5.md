@@ -52,7 +52,7 @@ soit l'accent choisi.
 | 4 | Magasin de données partagé, mises à jour immédiates, silhouettes de chargement, « Annuler » 5 s au lieu des confirmations de suppression | fait |
 | 5 | Vue Jour : intention, anneau du jour, les trois (vraies tâches), rituels, fil horaire, Ensuite et Demain ; rituel du matin et clôture du soir ; « habitudes » devient « rituels » dans l'interface ; migration 4 | fait |
 | 6 | Capture rapide Ctrl K : noter (tâche ou rdv), chercher, aller ; lecture du français testée (26 tests) ; « Ajoutée à vendredi · Annuler » | fait |
-| 7 | Caps et jalons | à faire |
+| 7 | Caps et jalons : migration 5, formulaires Cap ou Jalon, cap servi par un rituel, conseil au-delà de trois caps, jalon dépassé signalé | fait |
 | 8 | Vues Semaine et Cap | à faire |
 | 9 | Focus en calque (ex-V3) | à faire |
 | 10 | Bilan et revue de la semaine (remplace la V5) | à faire |
@@ -136,3 +136,24 @@ migration, avec sauvegarde datée avant.
   - #mot relie l'objectif dont le titre contient ce mot (sans tenir compte des accents), sinon le mot
     devient la catégorie ;
   - avec une heure et une durée, l'heure de fin est calculée.
+
+## Caps et jalons (étape 7)
+
+- Migration 5 (`src-tauri/src/db.rs`) : colonne `type` ('cap' ou 'jalon') sur `objectifs` (la colonne
+  `niveau` reste comme historique), colonne `cap_id` facultative sur `habitudes`.
+- Conversion (`SQL_CONVERSION_OBJECTIFS`) : tout objectif sans parent devient un cap ; tout objectif qui a
+  un parent devient un jalon, rattaché à son ancêtre le plus haut. Étapes et tâches liées restent sur leur
+  objectif. Même conversion à l'import d'une sauvegarde plus ancienne.
+- L'ancien « objectif à long terme » en texte libre devient un cap s'il a été écrit par l'utilisateur
+  (pas le texte d'exemple du premier lancement) et qu'aucun cap ne porte ce titre. Le paramètre reste
+  dans la base, sans être utilisé. Pour Clive, qui a choisi de garder la phrase d'exemple comme premier
+  cap (24/12/2026), elle a été marquée comme la sienne juste avant la migration de sa base.
+- Règles (`src-tauri/src/objectifs.rs`) : un cap n'a pas de parent ; un jalon appartient à un cap et a une
+  date cible ; un cap qui a des jalons ne peut pas devenir un jalon ; supprimer un cap transforme ses
+  jalons en caps. Un rituel ne peut servir qu'un cap.
+- Progression d'un cap : étapes cochées, tâches liées terminées et jalons atteints (1 ou 0, les abandonnés
+  ne comptent pas), à parts égales ; l'ajustement manuel est conservé.
+- Interface (onglet Objectifs, en attendant la vue Cap de l'étape 8) : formulaire Cap ou Jalon, filtre
+  Tous / Caps / Jalons, bouton « Nouveau jalon » sur chaque cap, jalon dépassé signalé par un petit point,
+  conseil discret au-delà de trois caps en cours (aucune limite technique). Le formulaire de rituel propose
+  le cap servi. Dans Ctrl K, #mot vise un cap ou un jalon.
