@@ -30,3 +30,7 @@ dist-ssr
 *.sqlite3
 exports/
 sauvegardes/
+
+# Enregistrements d'écran de Clive (retours de design) : gardés sur le PC, jamais sur GitHub
+docs/retours/enregistrements/
+*.mp4
