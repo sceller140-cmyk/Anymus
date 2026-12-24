@@ -240,3 +240,17 @@ trois » se choisit dans la vue Jour) et le statut « en cours », retiré à la
   une ligne après l'autre.
 - Au passage : dans la Semaine, le bouton « Focus » se pose sur le coin de la carte au lieu de
   rétrécir le titre.
+
+## Retour de Clive du 24/12 (soir) : passages entre vues et survols
+
+- Passage de Semaine à Jour : la colonne du jour se transformait en page Jour (même
+  view-transition-name), ce qui étirait les textes en géant pendant le mouvement. Remplacé, pour
+  tous les passages entre vues, par le « fondu enchaîné » de Material Design : l'ancienne vue
+  s'efface en 90 ms, puis la nouvelle apparaît en 210 ms avec un léger zoom (de 1,03 quand on prend
+  du recul, de 0,97 quand on se rapproche). Les deux vues ne se superposent jamais.
+- Bouton « Nouvelle tâche » (et tout bouton principal) : le survol générique remplaçait le dégradé
+  par une surface sombre sous un texte foncé. Le dégradé reste et s'éclaircit un peu. Vérifié avec
+  les quatre accents.
+- Survols ajoutés : sélecteur Semaine / Mois, listes déroulantes, cartes de tâche et d'événement de
+  la Semaine, pastilles d'événement du Mois, lignes de tâche du Jour, « Terminées sans jour » et
+  « Caps repliés », noms des rituels, case cochée. Relevé fait automatiquement sur chaque vue.

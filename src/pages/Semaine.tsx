@@ -334,7 +334,7 @@ export function Semaine({ onCapturer }: { onCapturer: (jour: string) => void }) 
                 return (
                   <section
                     key={d}
-                    className={`colonne-jour${estAujourdhui ? " aujourdhui zone-aujourdhui" : ""}${glisse?.cible === d ? " visee" : ""}${d < jour ? " passe" : ""}`}
+                    className={`colonne-jour${estAujourdhui ? " aujourdhui" : ""}${glisse?.cible === d ? " visee" : ""}${d < jour ? " passe" : ""}`}
                     data-depot={d}
                     onClick={(e) => {
                       // Un clic dans le vide de la colonne ouvre la capture avec ce jour.

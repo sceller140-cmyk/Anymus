@@ -331,50 +331,41 @@ textarea {
   animation: none;
 }
 
-/* Zone « aujourd'hui » : à l'étape 8, la colonne du jour de la Semaine deviendra la page Jour. */
-.zone-aujourdhui {
-  view-transition-name: aujourdhui;
+/* Passage d'une vue à l'autre : « fondu enchaîné » de Material Design (fade through).
+   L'ancienne vue s'efface vite (90 ms), puis la nouvelle apparaît (210 ms) avec un léger zoom :
+   elle arrive d'un peu plus grand quand on prend du recul (Jour → Semaine → Cap), d'un peu plus
+   petit quand on se rapproche. Les deux vues ne se superposent jamais, donc aucun texte ne se
+   mélange ni ne s'étire (l'ancien effet faisait grandir la colonne du jour en page Jour). */
+::view-transition-group(contenu) {
+  animation: none;
 }
 
-::view-transition-group(contenu),
-::view-transition-group(aujourdhui) {
-  animation-duration: var(--d-vue);
-  animation-timing-function: var(--courbe-douce);
+::view-transition-old(contenu) {
+  animation: vue-sortie 90ms var(--courbe-standard) both;
 }
 
-html[data-zoom="large"]::view-transition-old(contenu),
-html[data-zoom="large"]::view-transition-old(aujourdhui),
-html[data-zoom="proche"]::view-transition-new(contenu),
-html[data-zoom="proche"]::view-transition-new(aujourdhui) {
-  animation: zoom-recul var(--d-vue) var(--courbe-douce) both;
+::view-transition-new(contenu) {
+  animation: vue-entree 210ms var(--courbe-standard) 90ms both;
 }
 
-html[data-zoom="large"]::view-transition-new(contenu),
-html[data-zoom="large"]::view-transition-new(aujourdhui),
-html[data-zoom="proche"]::view-transition-old(contenu),
-html[data-zoom="proche"]::view-transition-old(aujourdhui) {
-  animation: zoom-approche var(--d-vue) var(--courbe-douce) both;
+html[data-zoom="large"]::view-transition-new(contenu) {
+  --zoom-depart: 1.03;
 }
 
-html[data-zoom="proche"]::view-transition-new(contenu),
-html[data-zoom="proche"]::view-transition-new(aujourdhui),
-html[data-zoom="proche"]::view-transition-old(contenu),
-html[data-zoom="proche"]::view-transition-old(aujourdhui) {
-  animation-direction: reverse;
+html[data-zoom="proche"]::view-transition-new(contenu) {
+  --zoom-depart: 0.97;
 }
 
-/* Vue qui s'éloigne (échelle 0,94) ou qui arrive de près (échelle 1,04). */
-@keyframes zoom-recul {
+@keyframes vue-sortie {
   to {
     opacity: 0;
-    transform: scale(0.94);
   }
 }
 
-@keyframes zoom-approche {
+@keyframes vue-entree {
   from {
     opacity: 0;
-    transform: scale(1.04);
+    transform: scale(var(--zoom-depart, 1));
   }
 }
 
@@ -422,8 +413,11 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   font-weight: 600;
 }
 
+/* Au survol, le dégradé reste (le survol générique des boutons le remplacerait par une surface
+   sombre, et le texte foncé deviendrait illisible) : il s'éclaircit juste un peu. */
 .bouton-principal:hover {
-  filter: brightness(1.07);
+  background: var(--degrade-accent);
+  filter: brightness(1.08);
 }
 
 /* Pas d'aplat rouge : bouton cerné, texte rouge doux. */
@@ -498,6 +492,15 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   border-radius: var(--rayon-petit);
   cursor: pointer;
   color: var(--texte-doux);
+}
+
+.segments button {
+  transition: background var(--d-survol), color var(--d-survol);
+}
+
+.segments button:hover {
+  background: var(--surface-2);
+  color: var(--texte);
 }
 
 .segments button.actif {
@@ -3235,4 +3238,62 @@ li:hover > .bouton-focus,
 .focus-du-jour,
 .focus-du-cap {
   margin: 6px 0 0;
+}
+
+/* ---------- Survols manquants (retour de Clive du 24/12) ----------
+   Même règle partout : une surbrillance discrète (la surface s'éclaircit d'un cran), sans or ni
+   mouvement. Les éléments déjà actifs ou désactivés n'en ont pas besoin. */
+select {
+  transition: border-color var(--d-survol), background var(--d-survol);
+}
+
+select:hover {
+  background: var(--surface-3);
+}
+
+.bac-terminees summary,
+.caps-replies summary {
+  transition: color var(--d-survol);
+}
+
+.bac-terminees summary:hover,
+.caps-replies summary:hover {
+  color: var(--texte);
+}
+
+.tache-semaine,
+.evenement-semaine {
+  transition: background var(--d-survol);
+}
+
+.tache-semaine:hover,
+.evenement-semaine:hover {
+  background: var(--surface-3);
+}
+
+.pastille-evenement {
+  transition: filter var(--d-survol);
+}
+
+.pastille-evenement:hover {
+  filter: brightness(1.25);
+}
+
+.ligne-tache {
+  border-radius: var(--rayon-petit);
+  transition: background var(--d-survol);
+}
+
+.ligne-tache:hover {
+  background: var(--surface);
+}
+
+.habitude-nom:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--texte-pale);
+  text-underline-offset: 3px;
+}
+
+.case-ronde.cochee:hover {
+  filter: brightness(1.08);
 }

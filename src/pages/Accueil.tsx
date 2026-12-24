@@ -233,7 +233,7 @@ function EnTete(p: {
   const tour = 2 * Math.PI * rayon;
 
   return (
-    <header className="vue-jour-entete zone-aujourdhui">
+    <header className="vue-jour-entete">
       <div className="vue-jour-entete-texte">
         <p className="intitule date-du-jour">{p.date}</p>
         <h1>
