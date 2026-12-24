@@ -5,13 +5,15 @@ mod db;
 mod export;
 mod habitudes;
 mod jours;
+mod journees;
 mod modele;
 mod objectifs;
 
 use db::Chemins;
 use habitudes::{Habitude, HabitudeSuivie, SaisieHabitude};
 use objectifs::{Etape, Objectif, ObjectifDetaille, SaisieObjectif};
-use modele::{Evenement, Priorite, ResumeDemo, SaisieEvenement, SaisieTache, Tache};
+use journees::Journee;
+use modele::{Evenement, ResumeDemo, SaisieEvenement, SaisieTache, Tache};
 use rusqlite::Connection;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -113,6 +115,11 @@ fn tache_deplacer(etat: State<Etat>, id: i64, statut: String) -> Res<Tache> {
 }
 
 #[tauri::command]
+fn tache_planifier(etat: State<Etat>, id: i64, jour: Option<String>, rang: Option<i64>) -> Res<Tache> {
+    avec(&etat, |c| modele::planifier_tache(c, id, jour, rang))
+}
+
+#[tauri::command]
 fn tache_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
     avec(&etat, |c| modele::supprimer_tache(c, id))
 }
@@ -139,16 +146,21 @@ fn evenement_supprimer(etat: State<Etat>, id: i64) -> Res<()> {
     avec(&etat, |c| modele::supprimer_evenement(c, id))
 }
 
-// ----- Priorités du jour -----
+// ----- Journées (V2.5, étape 5) -----
 
 #[tauri::command]
-fn priorites_lister(etat: State<Etat>, date: String) -> Res<Vec<Priorite>> {
-    avec(&etat, |c| modele::lister_priorites(c, &date))
+fn journee_lire(etat: State<Etat>, date: String) -> Res<Journee> {
+    avec(&etat, |c| journees::lire_journee(c, &date))
 }
 
 #[tauri::command]
-fn priorite_definir(etat: State<Etat>, priorite: Priorite) -> Res<Priorite> {
-    avec(&etat, |c| modele::definir_priorite(c, &priorite))
+fn journee_intention(etat: State<Etat>, date: String, intention: String) -> Res<Journee> {
+    avec(&etat, |c| journees::definir_intention(c, &date, &intention))
+}
+
+#[tauri::command]
+fn journee_rituel(etat: State<Etat>, date: String, moment: String) -> Res<Journee> {
+    avec(&etat, |c| journees::marquer_rituel(c, &date, &moment))
 }
 
 // ----- Objectifs (V2) -----
@@ -291,13 +303,15 @@ pub fn run() {
             tache_creer,
             tache_modifier,
             tache_deplacer,
+            tache_planifier,
             tache_supprimer,
             evenements_lister,
             evenement_creer,
             evenement_modifier,
             evenement_supprimer,
-            priorites_lister,
-            priorite_definir,
+            journee_lire,
+            journee_intention,
+            journee_rituel,
             objectifs_lister,
             objectif_creer,
             objectif_modifier,

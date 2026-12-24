@@ -101,10 +101,23 @@ pub struct Tache {
     /// Objectif auquel la tâche contribue (V2). Absent des exports de la V1.
     #[serde(default)]
     pub objectif_id: Option<i64>,
+    // V2.5 (étape 5) : planification dans la journée. Absents des exports plus anciens.
+    /// Jour où la tâche est prévue (AAAA-MM-JJ), distinct de l'échéance.
+    #[serde(default)]
+    pub jour_planifie: Option<String>,
+    #[serde(default)]
+    pub heure_debut: Option<String>,
+    #[serde(default)]
+    pub heure_fin: Option<String>,
+    #[serde(default)]
+    pub duree_estimee_min: Option<i64>,
+    /// Place parmi « les trois » du jour planifié (1 à 3).
+    #[serde(default)]
+    pub rang_du_jour: Option<i64>,
 }
 
 /// Ce que l'interface envoie pour créer ou modifier une tâche.
-#[derive(Deserialize, Clone, Debug)]
+#[derive(Deserialize, Clone, Debug, Default)]
 pub struct SaisieTache {
     pub titre: String,
     #[serde(default)]
@@ -116,6 +129,16 @@ pub struct SaisieTache {
     pub statut: String,
     #[serde(default)]
     pub objectif_id: Option<i64>,
+    #[serde(default)]
+    pub jour_planifie: Option<String>,
+    #[serde(default)]
+    pub heure_debut: Option<String>,
+    #[serde(default)]
+    pub heure_fin: Option<String>,
+    #[serde(default)]
+    pub duree_estimee_min: Option<i64>,
+    #[serde(default)]
+    pub rang_du_jour: Option<i64>,
 }
 
 pub fn valider_tache(s: &SaisieTache) -> Result<SaisieTache, String> {
@@ -137,6 +160,36 @@ pub fn valider_tache(s: &SaisieTache) -> Result<SaisieTache, String> {
     if categorie.chars().count() > 60 {
         return Err("categorie_trop_longue".into());
     }
+    let jour_planifie = optionnel(&s.jour_planifie);
+    if jour_planifie.as_deref().is_some_and(|j| !date_valide(j)) {
+        return Err("date_invalide".into());
+    }
+    let debut = optionnel(&s.heure_debut);
+    let fin = optionnel(&s.heure_fin);
+    for h in [&debut, &fin].into_iter().flatten() {
+        if !heure_valide(h) {
+            return Err("heure_invalide".into());
+        }
+    }
+    match (&debut, &fin) {
+        (None, Some(_)) => return Err("fin_sans_debut".into()),
+        (Some(d), Some(f)) if f <= d => return Err("fin_avant_debut".into()),
+        _ => {}
+    }
+    if debut.is_some() && jour_planifie.is_none() {
+        return Err("creneau_sans_jour".into());
+    }
+    if s.duree_estimee_min.is_some_and(|d| !(1..=1440).contains(&d)) {
+        return Err("duree_invalide".into());
+    }
+    if let Some(r) = s.rang_du_jour {
+        if !(1..=3).contains(&r) {
+            return Err("rang_invalide".into());
+        }
+        if jour_planifie.is_none() {
+            return Err("rang_sans_jour".into());
+        }
+    }
     Ok(SaisieTache {
         titre,
         description,
@@ -145,7 +198,31 @@ pub fn valider_tache(s: &SaisieTache) -> Result<SaisieTache, String> {
         categorie,
         statut: s.statut.clone(),
         objectif_id: s.objectif_id,
+        jour_planifie,
+        heure_debut: debut,
+        heure_fin: fin,
+        duree_estimee_min: s.duree_estimee_min,
+        rang_du_jour: s.rang_du_jour,
     })
+}
+
+impl From<&Tache> for SaisieTache {
+    fn from(t: &Tache) -> Self {
+        SaisieTache {
+            titre: t.titre.clone(),
+            description: t.description.clone(),
+            priorite: t.priorite.clone(),
+            echeance: t.echeance.clone(),
+            categorie: t.categorie.clone(),
+            statut: t.statut.clone(),
+            objectif_id: t.objectif_id,
+            jour_planifie: t.jour_planifie.clone(),
+            heure_debut: t.heure_debut.clone(),
+            heure_fin: t.heure_fin.clone(),
+            duree_estimee_min: t.duree_estimee_min,
+            rang_du_jour: t.rang_du_jour,
+        }
+    }
 }
 
 /// L'objectif choisi doit exister.
@@ -157,7 +234,8 @@ fn verifier_objectif_lie(conn: &Connection, s: &SaisieTache) -> Result<(), Strin
 }
 
 const COLONNES_TACHE: &str = "id, titre, description, priorite, echeance, categorie, statut, position,
-                              cree_le, modifie_le, termine_le, demo, objectif_id";
+                              cree_le, modifie_le, termine_le, demo, objectif_id,
+                              jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour";
 
 fn ligne_tache(r: &Row) -> rusqlite::Result<Tache> {
     Ok(Tache {
@@ -174,6 +252,11 @@ fn ligne_tache(r: &Row) -> rusqlite::Result<Tache> {
         termine_le: r.get(10)?,
         demo: r.get::<_, i64>(11)? != 0,
         objectif_id: r.get(12)?,
+        jour_planifie: r.get(13)?,
+        heure_debut: r.get(14)?,
+        heure_fin: r.get(15)?,
+        duree_estimee_min: r.get(16)?,
+        rang_du_jour: r.get(17)?,
     })
 }
 
@@ -219,13 +302,20 @@ pub fn creer_tache(conn: &Connection, saisie: &SaisieTache) -> Result<Tache, Str
     conn.execute(
         &format!(
             "INSERT INTO taches (titre, description, priorite, echeance, categorie, statut, position,
-                                 cree_le, modifie_le, termine_le, demo, objectif_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, {SQL_MAINTENANT}, {SQL_MAINTENANT}, {termine}, 0, ?8)"
+                                 cree_le, modifie_le, termine_le, demo, objectif_id,
+                                 jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, {SQL_MAINTENANT}, {SQL_MAINTENANT}, {termine}, 0, ?8,
+                     ?9, ?10, ?11, ?12, ?13)"
         ),
-        params![s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, s.objectif_id],
+        params![
+            s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, s.objectif_id,
+            s.jour_planifie, s.heure_debut, s.heure_fin, s.duree_estimee_min, s.rang_du_jour
+        ],
     )
     .map_err(|e| e.to_string())?;
-    lire_tache(conn, conn.last_insert_rowid())
+    let id = conn.last_insert_rowid();
+    liberer_rang(conn, id, &s)?;
+    lire_tache(conn, id)
 }
 
 pub fn modifier_tache(conn: &Connection, id: i64, saisie: &SaisieTache) -> Result<Tache, String> {
@@ -244,36 +334,66 @@ pub fn modifier_tache(conn: &Connection, id: i64, saisie: &SaisieTache) -> Resul
         &format!(
             "UPDATE taches SET titre = ?1, description = ?2, priorite = ?3, echeance = ?4,
                     categorie = ?5, statut = ?6, position = ?7, modifie_le = {SQL_MAINTENANT},
-                    termine_le = {termine_sql}, demo = 0, objectif_id = ?9
+                    termine_le = {termine_sql}, demo = 0, objectif_id = ?9,
+                    jour_planifie = ?10, heure_debut = ?11, heure_fin = ?12, duree_estimee_min = ?13,
+                    rang_du_jour = ?14
              WHERE id = ?8"
         ),
-        params![s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, id, s.objectif_id],
+        params![
+            s.titre, s.description, s.priorite, s.echeance, s.categorie, s.statut, position, id, s.objectif_id,
+            s.jour_planifie, s.heure_debut, s.heure_fin, s.duree_estimee_min, s.rang_du_jour
+        ],
     )
     .map_err(|e| e.to_string())?;
+    liberer_rang(conn, id, &s)?;
     lire_tache(conn, id)
 }
 
-/// Change uniquement l'état d'une tâche (glisser-déposer, flèches, « terminer »).
-pub fn deplacer_tache(conn: &Connection, id: i64, statut: &str) -> Result<Tache, String> {
-    let avant = lire_tache(conn, id)?;
-    let saisie = SaisieTache {
-        titre: avant.titre,
-        description: avant.description,
-        priorite: avant.priorite,
-        echeance: avant.echeance,
-        categorie: avant.categorie,
-        statut: statut.to_string(),
-        objectif_id: avant.objectif_id,
-    };
-    let demo = avant.demo;
-    let t = modifier_tache(conn, id, &saisie)?;
-    // Un simple déplacement ne retire pas l'étiquette « exemple ».
+/// Une seule tâche par place parmi « les trois » d'un jour : l'ancienne occupante la cède.
+fn liberer_rang(conn: &Connection, id: i64, s: &SaisieTache) -> Result<(), String> {
+    if let (Some(jour), Some(rang)) = (&s.jour_planifie, s.rang_du_jour) {
+        conn.execute(
+            "UPDATE taches SET rang_du_jour = NULL WHERE jour_planifie = ?1 AND rang_du_jour = ?2 AND id <> ?3",
+            params![jour, rang, id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Garde l'étiquette « exemple » après une simple manipulation (déplacer, planifier).
+fn modifier_en_gardant_demo(conn: &Connection, id: i64, saisie: &SaisieTache, demo: bool) -> Result<Tache, String> {
+    let t = modifier_tache(conn, id, saisie)?;
     if demo {
         conn.execute("UPDATE taches SET demo = 1 WHERE id = ?1", params![id])
             .map_err(|e| e.to_string())?;
         return lire_tache(conn, id);
     }
     Ok(t)
+}
+
+/// Planifie (ou déplanifie) une tâche : jour prévu et place parmi « les trois ».
+/// Changer de jour retire le créneau horaire et la place, qui n'ont de sens que pour l'ancien jour.
+pub fn planifier_tache(conn: &Connection, id: i64, jour: Option<String>, rang: Option<i64>) -> Result<Tache, String> {
+    let avant = lire_tache(conn, id)?;
+    let mut s = SaisieTache::from(&avant);
+    let jour = optionnel(&jour);
+    if jour != avant.jour_planifie {
+        s.heure_debut = None;
+        s.heure_fin = None;
+    }
+    s.jour_planifie = jour;
+    s.rang_du_jour = rang;
+    modifier_en_gardant_demo(conn, id, &s, avant.demo)
+}
+
+/// Change uniquement l'état d'une tâche (glisser-déposer, flèches, « terminer »).
+pub fn deplacer_tache(conn: &Connection, id: i64, statut: &str) -> Result<Tache, String> {
+    let avant = lire_tache(conn, id)?;
+    let mut saisie = SaisieTache::from(&avant);
+    saisie.statut = statut.to_string();
+    // Un simple déplacement ne retire pas l'étiquette « exemple ».
+    modifier_en_gardant_demo(conn, id, &saisie, avant.demo)
 }
 
 pub fn supprimer_tache(conn: &Connection, id: i64) -> Result<(), String> {
@@ -437,7 +557,11 @@ pub struct Priorite {
     pub faite: bool,
 }
 
+// Depuis la V2.5 (étape 5), les priorités sont de vraies tâches (`rang_du_jour`). La table reste
+// pour l'historique et la lecture des anciennes sauvegardes ; ces fonctions servent aux tests.
+
 /// Toujours trois priorités (vides si rien n'est encore saisi).
+#[cfg(test)]
 pub fn lister_priorites(conn: &Connection, date: &str) -> Result<Vec<Priorite>, String> {
     if !date_valide(date) {
         return Err("date_invalide".into());
@@ -463,6 +587,7 @@ pub fn lister_priorites(conn: &Connection, date: &str) -> Result<Vec<Priorite>, 
     Ok(res)
 }
 
+#[cfg(test)]
 pub fn definir_priorite(conn: &Connection, p: &Priorite) -> Result<Priorite, String> {
     if !date_valide(&p.date) {
         return Err("date_invalide".into());
@@ -635,7 +760,46 @@ mod tests {
             categorie: "Test".into(),
             statut: statut.into(),
             objectif_id: None,
+            jour_planifie: None,
+            heure_debut: None,
+            heure_fin: None,
+            duree_estimee_min: None,
+            rang_du_jour: None,
         }
+    }
+
+    #[test]
+    fn planifier_et_les_trois_du_jour() {
+        let d = dossier_temp("planifier");
+        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let a = creer_tache(&conn, &saisie("A", "a_faire")).unwrap();
+        let b = creer_tache(&conn, &saisie("B", "a_faire")).unwrap();
+        assert_eq!(planifier_tache(&conn, a.id, None, Some(1)).unwrap_err(), "rang_sans_jour");
+        assert_eq!(planifier_tache(&conn, a.id, Some("2026-12-24".into()), Some(4)).unwrap_err(), "rang_invalide");
+        let a = planifier_tache(&conn, a.id, Some("2026-12-24".into()), Some(1)).unwrap();
+        assert_eq!((a.jour_planifie.as_deref(), a.rang_du_jour), (Some("2026-12-24"), Some(1)));
+        // B prend la place 1 : A la cède mais reste prévue ce jour-là.
+        planifier_tache(&conn, b.id, Some("2026-12-24".into()), Some(1)).unwrap();
+        let a = lire_tache(&conn, a.id).unwrap();
+        assert_eq!((a.jour_planifie.as_deref(), a.rang_du_jour), (Some("2026-12-24"), None));
+        // Créneau, puis report au lendemain : le créneau tombe, le reste est gardé.
+        let mut s = SaisieTache::from(&a);
+        s.heure_debut = Some("14:00".into());
+        s.heure_fin = Some("15:30".into());
+        s.duree_estimee_min = Some(90);
+        let a = modifier_tache(&conn, a.id, &s).unwrap();
+        assert_eq!(a.heure_fin.as_deref(), Some("15:30"));
+        let a = planifier_tache(&conn, a.id, Some("2026-12-25".into()), None).unwrap();
+        assert_eq!((a.heure_debut, a.duree_estimee_min), (None, Some(90)));
+        // Retirer la date (« sans date »).
+        let a = planifier_tache(&conn, a.id, None, None).unwrap();
+        assert!(a.jour_planifie.is_none());
+        let mut s = SaisieTache::from(&a);
+        s.heure_debut = Some("09:00".into());
+        assert_eq!(modifier_tache(&conn, a.id, &s).unwrap_err(), "creneau_sans_jour");
+        // Cocher garde la planification.
+        let b = deplacer_tache(&conn, b.id, "termine").unwrap();
+        assert_eq!(b.rang_du_jour, Some(1));
     }
 
     #[test]

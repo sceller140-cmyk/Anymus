@@ -1,6 +1,6 @@
 // Magasin de données partagé (V2.5, étape 4).
-// Tout est chargé une fois au démarrage (tâches, événements, objectifs, habitudes et priorités du
-// jour) ; les vues lisent ce magasin au lieu de relire la base à chaque visite.
+// Tout est chargé une fois au démarrage (tâches, événements, objectifs, habitudes du jour et
+// journée : intention, rituels du matin et du soir) ; les vues lisent ce magasin au lieu de relire la base à chaque visite.
 // - Mises à jour immédiates : l'écran change tout de suite, la partie Rust confirme ensuite ; en
 //   cas d'erreur, l'écran revient à l'état précédent et un message s'affiche.
 // - Suppressions avec « Annuler » : l'élément disparaît tout de suite mais la suppression n'est
@@ -14,21 +14,21 @@ import {
   type Evenement,
   type Habitude,
   type Objectif,
-  type PrioriteJour,
+  type Journee,
   type Statut,
   type Tache,
 } from "./lib/api";
 import { aujourdhui } from "./lib/dates";
 
-export type Liste = "taches" | "evenements" | "objectifs" | "habitudes" | "priorites";
-const TOUTES: Liste[] = ["taches", "evenements", "objectifs", "habitudes", "priorites"];
+export type Liste = "taches" | "evenements" | "objectifs" | "habitudes" | "journee";
+const TOUTES: Liste[] = ["taches", "evenements", "objectifs", "habitudes", "journee"];
 
 interface Donnees {
   taches: Tache[];
   evenements: Evenement[];
   objectifs: Objectif[];
   habitudes: Habitude[];
-  priorites: PrioriteJour[];
+  journee: Journee;
 }
 
 export type TypeElement = "tache" | "evenement" | "objectif" | "etape" | "habitude";
@@ -67,7 +67,10 @@ interface ValeurMagasin extends Donnees {
   charge: boolean;
   recharger: (listes?: Liste[]) => Promise<void>;
   deplacerTache: (tache: Tache, statut: Statut) => Promise<void>;
-  definirPriorite: (p: PrioriteJour) => Promise<void>;
+  /** Planifie une tâche : jour prévu et place parmi « les trois » (null = retirer). */
+  planifierTache: (tache: Tache, jour: string | null, rang: number | null) => Promise<void>;
+  definirIntention: (intention: string) => Promise<void>;
+  marquerRituel: (moment: "matin" | "soir") => Promise<void>;
   cocherHabitude: (h: Habitude, date: string) => Promise<void>;
   ajouterEtape: (objectifId: number, titre: string) => Promise<void>;
   modifierEtape: (etape: Etape, titre: string, faite: boolean) => Promise<void>;
@@ -85,7 +88,13 @@ interface ValeurMagasin extends Donnees {
 
 const Contexte = createContext<ValeurMagasin | null>(null);
 
-const VIDE: Donnees = { taches: [], evenements: [], objectifs: [], habitudes: [], priorites: [] };
+const VIDE: Donnees = {
+  taches: [],
+  evenements: [],
+  objectifs: [],
+  habitudes: [],
+  journee: { date: "", intention: "", matin_fait_le: null, soir_fait_le: null },
+};
 
 /** Remplace un élément par son id, ou l'ajoute s'il n'existe pas encore. */
 function remplacer<T extends { id: number }>(liste: T[], el: T): T[] {
@@ -111,7 +120,7 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
         evenements: api.evenements,
         objectifs: api.objectifs,
         habitudes: () => api.habitudes(j),
-        priorites: () => api.priorites(j),
+        journee: () => api.journee(j),
       };
       const uniques = [...new Set(listes)];
       const resultats = await Promise.allSettled(uniques.map((l) => lire[l]()));
@@ -142,7 +151,7 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (jour === premierJour.current) return;
     premierJour.current = jour;
-    recharger(["priorites", "habitudes"]);
+    recharger(["journee", "habitudes"]);
   }, [jour, recharger]);
 
   /**
@@ -182,12 +191,49 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
     [optimiste],
   );
 
-  const definirPriorite = useCallback(
-    (p: PrioriteJour) =>
+  const planifierTache = useCallback(
+    (tache: Tache, jour: string | null, rang: number | null) =>
       optimiste(
-        (d) => ({ ...d, priorites: d.priorites.map((x) => (x.date === p.date && x.rang === p.rang ? p : x)) }),
-        () => api.definirPriorite(p),
-        (d, maj) => ({ ...d, priorites: d.priorites.map((x) => (x.date === maj.date && x.rang === maj.rang ? maj : x)) }),
+        (d) => ({
+          ...d,
+          taches: d.taches.map((x) => {
+            if (x.id === tache.id) {
+              const memeJour = jour === x.jour_planifie;
+              return {
+                ...x,
+                jour_planifie: jour,
+                rang_du_jour: jour ? rang : null,
+                heure_debut: memeJour ? x.heure_debut : null,
+                heure_fin: memeJour ? x.heure_fin : null,
+              };
+            }
+            // Une seule tâche par place : l'ancienne occupante la cède.
+            if (jour && rang && x.jour_planifie === jour && x.rang_du_jour === rang) return { ...x, rang_du_jour: null };
+            return x;
+          }),
+        }),
+        () => api.planifierTache(tache.id, jour, jour ? rang : null),
+        (d, maj) => ({ ...d, taches: remplacer(d.taches, maj) }),
+      ),
+    [optimiste],
+  );
+
+  const definirIntention = useCallback(
+    (intention: string) =>
+      optimiste(
+        (d) => ({ ...d, journee: { ...d.journee, intention: intention.trim() } }),
+        () => api.definirIntention(refJour.current, intention),
+        (d, j) => ({ ...d, journee: j }),
+      ),
+    [optimiste],
+  );
+
+  const marquerRituel = useCallback(
+    (moment: "matin" | "soir") =>
+      optimiste(
+        (d) => ({ ...d, journee: { ...d.journee, [moment === "matin" ? "matin_fait_le" : "soir_fait_le"]: new Date().toISOString() } }),
+        () => api.marquerRituel(refJour.current, moment),
+        (d, j) => ({ ...d, journee: j }),
       ),
     [optimiste],
   );
@@ -309,7 +355,9 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
       charge,
       recharger,
       deplacerTache,
-      definirPriorite,
+      planifierTache,
+      definirIntention,
+      marquerRituel,
       cocherHabitude,
       ajouterEtape,
       modifierEtape,
@@ -328,7 +376,9 @@ export function FournisseurDonnees({ children }: { children: ReactNode }) {
       charge,
       recharger,
       deplacerTache,
-      definirPriorite,
+      planifierTache,
+      definirIntention,
+      marquerRituel,
       cocherHabitude,
       ajouterEtape,
       modifierEtape,

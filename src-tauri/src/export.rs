@@ -5,6 +5,7 @@
 //! après une sauvegarde automatique de la base.
 
 use crate::db::{SQL_MAINTENANT, VERSION_SCHEMA};
+use crate::journees::{Journee, toutes_les_journees, verifier_journee};
 use crate::habitudes::{Habitude, Validation, toutes_les_habitudes, toutes_les_validations, valider_habitude, SaisieHabitude};
 use crate::objectifs::{Etape, Objectif, SaisieObjectif, rang_niveau, tous_les_objectifs, toutes_les_etapes, valider_objectif};
 use crate::modele::{
@@ -36,6 +37,9 @@ pub struct Donnees {
     pub habitudes: Option<Vec<Habitude>>,
     #[serde(default)]
     pub validations_habitude: Vec<Validation>,
+    /// V2.5 (étape 5). Absent des exports plus anciens.
+    #[serde(default)]
+    pub journees: Vec<Journee>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
@@ -76,6 +80,7 @@ pub fn exporter(conn: &Connection) -> Result<Sauvegarde, String> {
             etapes_objectif: toutes_les_etapes(conn)?,
             habitudes: Some(toutes_les_habitudes(conn)?),
             validations_habitude: toutes_les_validations(conn)?,
+            journees: toutes_les_journees(conn)?,
         },
     })
 }
@@ -158,15 +163,7 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
         if !ids.insert(t.id) {
             return Err("identifiant_en_double".into());
         }
-        valider_tache(&SaisieTache {
-            titre: t.titre.clone(),
-            description: t.description.clone(),
-            priorite: t.priorite.clone(),
-            echeance: t.echeance.clone(),
-            categorie: t.categorie.clone(),
-            statut: t.statut.clone(),
-            objectif_id: t.objectif_id,
-        })?;
+        valider_tache(&SaisieTache::from(t))?;
         if t.objectif_id.is_some_and(|o| !niveaux.contains_key(&o)) {
             return Err("objectif_introuvable".into());
         }
@@ -183,6 +180,13 @@ pub fn valider(s: &Sauvegarde) -> Result<(), String> {
             heure_debut: e.heure_debut.clone(),
             heure_fin: e.heure_fin.clone(),
         })?;
+    }
+    let mut dates = HashSet::new();
+    for j in &d.journees {
+        verifier_journee(j)?;
+        if !dates.insert(&j.date) {
+            return Err("identifiant_en_double".into());
+        }
     }
     let mut cles = HashSet::new();
     for p in &d.priorites_jour {
@@ -234,7 +238,8 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
         "PRAGMA defer_foreign_keys = ON;
          DELETE FROM validations_habitude; DELETE FROM habitudes;
          DELETE FROM taches; DELETE FROM etapes_objectif; DELETE FROM objectifs;
-         DELETE FROM evenements; DELETE FROM priorites_jour; DELETE FROM parametres;",
+         DELETE FROM evenements; DELETE FROM priorites_jour; DELETE FROM parametres;
+         DELETE FROM journees;",
     )
     .map_err(e)?;
     for o in &s.donnees.objectifs {
@@ -283,11 +288,13 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
     for t in &s.donnees.taches {
         tx.execute(
             "INSERT INTO taches (id, titre, description, priorite, echeance, categorie, statut, position,
-                                 cree_le, modifie_le, termine_le, demo, objectif_id)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
+                                 cree_le, modifie_le, termine_le, demo, objectif_id,
+                                 jour_planifie, heure_debut, heure_fin, duree_estimee_min, rang_du_jour)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18)",
             params![
                 t.id, t.titre.trim(), t.description, t.priorite, t.echeance, t.categorie, t.statut,
-                t.position, t.cree_le, t.modifie_le, t.termine_le, t.demo as i64, t.objectif_id
+                t.position, t.cree_le, t.modifie_le, t.termine_le, t.demo as i64, t.objectif_id,
+                t.jour_planifie, t.heure_debut, t.heure_fin, t.duree_estimee_min, t.rang_du_jour
             ],
         )
         .map_err(e)?;
@@ -310,6 +317,16 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
         )
         .map_err(e)?;
     }
+    for j in &s.donnees.journees {
+        tx.execute(
+            "INSERT INTO journees (date, intention, matin_fait_le, soir_fait_le) VALUES (?1, ?2, ?3, ?4)",
+            params![j.date, j.intention.trim(), j.matin_fait_le, j.soir_fait_le],
+        )
+        .map_err(e)?;
+    }
+    // Sauvegarde plus ancienne que l'étape 5 : ses priorités d'aujourd'hui et des jours futurs
+    // deviennent des tâches, comme lors de la migration 4.
+    tx.execute_batch(crate::db::SQL_CONVERSION_PRIORITES).map_err(e)?;
     for (cle, valeur) in &s.donnees.parametres {
         if PARAMETRES_PUBLICS.contains(&cle.as_str()) || PARAMETRES_INTERNES.contains(&cle.as_str()) {
             tx.execute(
@@ -365,6 +382,11 @@ mod tests {
                 categorie: "Études".into(),
                 statut: "en_cours".into(),
                 objectif_id: None,
+                jour_planifie: Some("2026-12-30".into()),
+                heure_debut: Some("09:00".into()),
+                heure_fin: Some("10:15".into()),
+                duree_estimee_min: Some(75),
+                rang_du_jour: Some(2),
             },
         )
         .unwrap();
@@ -388,6 +410,11 @@ mod tests {
                 categorie: String::new(),
                 statut: "a_faire".into(),
                 objectif_id: Some(mo.id),
+                jour_planifie: None,
+                heure_debut: None,
+                heure_fin: None,
+                duree_estimee_min: None,
+                rang_du_jour: None,
             },
         )
         .unwrap();
@@ -395,6 +422,8 @@ mod tests {
         for j in ["2026-12-14", "2026-12-15", "2026-12-16"] {
             cocher(&conn, h.id, j, true, "2026-12-16").unwrap();
         }
+        crate::journees::definir_intention(&conn, "2026-12-16", "Avancer").unwrap();
+        crate::journees::marquer_rituel(&conn, "2026-12-16", "matin").unwrap();
         let fichier = d.join("export.json");
         exporter_vers(&conn, &fichier).unwrap();
         let original = exporter(&conn).unwrap();
@@ -414,6 +443,44 @@ mod tests {
         assert_eq!(copie.donnees.etapes_objectif, original.donnees.etapes_objectif);
         assert_eq!(copie.donnees.habitudes, original.donnees.habitudes);
         assert_eq!(copie.donnees.validations_habitude, original.donnees.validations_habitude);
+        assert_eq!(copie.donnees.journees, original.donnees.journees);
+        assert_eq!(copie.donnees.journees.len(), 1);
+    }
+
+    /// Une sauvegarde V2 (schéma 3, sans planification ni journées) s'importe ; ses priorités
+    /// du jour et futures deviennent des tâches, les passées restent.
+    #[test]
+    fn un_export_de_la_v2_s_importe_et_convertit_ses_priorites() {
+        let d = dossier_temp("export-v2");
+        let (mut conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let jour = |n: i32| -> String {
+            conn.query_row(&format!("SELECT date('now','+1 hour','{n:+} days')"), [], |r| r.get(0)).unwrap()
+        };
+        let (hier, aujourdhui) = (jour(-1), jour(0));
+        let mut json = serde_json::to_value(exporter(&conn).unwrap()).unwrap();
+        json["schema"] = 3.into();
+        json["donnees"].as_object_mut().unwrap().remove("journees");
+        for t in json["donnees"]["taches"].as_array_mut().unwrap() {
+            let t = t.as_object_mut().unwrap();
+            for c in ["jour_planifie", "heure_debut", "heure_fin", "duree_estimee_min", "rang_du_jour"] {
+                t.remove(c);
+            }
+        }
+        json["donnees"]["priorites_jour"] = serde_json::json!([
+            { "date": hier, "rang": 1, "texte": "Ancienne", "faite": true },
+            { "date": aujourdhui, "rang": 2, "texte": "Du jour", "faite": false }
+        ]);
+        let f = d.join("v2.json");
+        std::fs::write(&f, json.to_string()).unwrap();
+        let s = lire_sauvegarde(&f).unwrap();
+        importer(&mut conn, &s).unwrap();
+        let taches = lister_taches(&conn).unwrap();
+        assert_eq!(taches.len(), 7);
+        let du_jour = taches.iter().find(|t| t.titre == "Du jour").unwrap();
+        assert_eq!((du_jour.jour_planifie.as_deref(), du_jour.rang_du_jour), (Some(aujourdhui.as_str()), Some(2)));
+        let restantes = toutes_les_priorites(&conn).unwrap();
+        assert_eq!(restantes.len(), 1);
+        assert_eq!(restantes[0].texte, "Ancienne");
     }
 
     #[test]
@@ -426,11 +493,14 @@ mod tests {
         // Un accent de la V1 qui n'existe plus depuis la V2.5.
         json["donnees"]["parametres"]["accent"] = "vert".into();
         let donnees = json["donnees"].as_object_mut().unwrap();
-        for cle in ["objectifs", "etapes_objectif", "habitudes", "validations_habitude"] {
+        for cle in ["objectifs", "etapes_objectif", "habitudes", "validations_habitude", "journees"] {
             donnees.remove(cle);
         }
         for t in json["donnees"]["taches"].as_array_mut().unwrap() {
-            t.as_object_mut().unwrap().remove("objectif_id");
+            let t = t.as_object_mut().unwrap();
+            for c in ["objectif_id", "jour_planifie", "heure_debut", "heure_fin", "duree_estimee_min", "rang_du_jour"] {
+                t.remove(c);
+            }
         }
         let f = d.join("v1.json");
         std::fs::write(&f, json.to_string()).unwrap();

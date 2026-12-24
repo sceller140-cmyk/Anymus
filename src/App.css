@@ -731,15 +731,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   border-left-color: var(--danger);
 }
 
-/* ---------- Accueil ---------- */
-
-.accueil-entete {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  margin-bottom: 1.75rem;
-}
-
 .date-du-jour {
   font-size: 10.5px;
   letter-spacing: 0.08em;
@@ -750,12 +741,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   text-transform: uppercase;
 }
 
-.accueil-entete h1 {
-  font-size: 2.75rem;
-  font-weight: 400;
-  margin-top: 0.2rem;
-}
-
 .horloge {
   font-family: var(--police-titre);
   font-size: 2.75rem;
@@ -764,50 +749,11 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   font-variant-numeric: tabular-nums;
 }
 
-.grille-accueil {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 1rem;
-}
-
-.grille-accueil .priorites {
-  grid-column: span 3;
-}
-.grille-accueil .progression {
-  grid-column: span 3;
-}
-.grille-accueil .taches-du-jour {
-  grid-column: span 3;
-}
-.grille-accueil .evenements {
-  grid-column: span 3;
-}
-
-.liste-priorites {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.liste-priorites li {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
-
 .liste-priorites input[type="checkbox"],
 .case input {
   accent-color: var(--accent);
   width: 17px;
   height: 17px;
-}
-
-.liste-priorites li.faite .champ-discret {
-  text-decoration: line-through;
-  color: var(--texte-doux);
 }
 
 .champ-discret {
@@ -1297,14 +1243,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
   opacity: 0.8;
 }
 
-
-/* ---------- Commun V2 ---------- */
-
-.grille-accueil .habitudes-du-jour,
-.grille-accueil .objectifs-importants {
-  grid-column: span 3;
-}
-
 .etat-vide {
   max-width: 560px;
   margin: 3rem auto;
@@ -1412,19 +1350,6 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
 .curseur-ligne input[type="range"] {
   flex: 1;
   accent-color: var(--accent);
-}
-
-.liste-objectifs-accueil {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.8rem;
-}
-
-.liste-objectifs-accueil .barre-progression {
-  margin: 0.35rem 0 0.1rem;
 }
 
 /* ---------- Objectifs ---------- */
@@ -1764,9 +1689,7 @@ html[data-zoom="proche"]::view-transition-old(aujourdhui) {
 /* ---------- Écrans plus étroits ---------- */
 
 @media (max-width: 1150px) {
-  .grille-accueil > .carte {
-    grid-column: span 6 !important;
-  }
+
   .page {
     padding: 1.5rem;
   }
@@ -1879,5 +1802,699 @@ select option {
 @keyframes respiration {
   50% {
     opacity: 0.55;
+  }
+}
+
+/* ---------- V2.5 étape 5 : vue Jour ---------- */
+
+.intitule {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--texte-pale);
+}
+
+.petit-intitule {
+  margin-top: 18px;
+}
+
+.pousse-droite {
+  margin-left: auto;
+}
+
+.vue-jour {
+  max-width: 880px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ecart-blocs);
+}
+
+.vue-jour-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.vue-jour-entete-texte {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vue-jour-entete h1 {
+  margin: 2px 0 0;
+  font-size: 44px;
+  line-height: 1.05;
+}
+
+.vue-jour-entete h1 em {
+  font-style: italic;
+  color: var(--accent);
+}
+
+.intention {
+  background: none;
+  border: none;
+  padding: 2px 0;
+  color: var(--texte);
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: text;
+  border-bottom: 1px dashed transparent;
+}
+
+.intention:hover {
+  border-bottom-color: var(--bordure);
+}
+
+.intention.sans-intention {
+  color: var(--texte-pale);
+}
+
+.champ-intention {
+  width: min(520px, 100%);
+  font-size: 15px;
+}
+
+.bouton-soir {
+  margin-top: 6px;
+}
+
+.bouton-discret {
+  background: transparent;
+  border: 1px solid var(--bordure);
+  color: var(--texte-doux);
+}
+
+.bouton-discret:hover {
+  color: var(--texte);
+  border-color: var(--accent);
+}
+
+.soir-fait {
+  margin-top: 8px;
+  color: var(--accent);
+}
+
+/* Anneau de progression du jour */
+.anneau-jour {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  flex-shrink: 0;
+}
+
+.anneau-jour svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.anneau-fond,
+.anneau-plein {
+  fill: none;
+  stroke-width: 4;
+}
+
+.anneau-fond {
+  stroke: var(--surface-3);
+}
+
+.anneau-plein {
+  stroke: var(--accent);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 700ms var(--courbe-douce);
+}
+
+.anneau-chiffre {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--police-titre);
+  font-size: 30px;
+  font-variant-numeric: tabular-nums;
+}
+
+.anneau-chiffre small {
+  font-size: 14px;
+  color: var(--texte-doux);
+  margin-left: 1px;
+}
+
+/* Blocs de la vue */
+.bloc-jour {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bloc-entete {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.compteur-rituels {
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Les trois */
+.liste-trois,
+.liste-autres {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ligne-tache {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.ligne-tache.grande {
+  padding: 14px 4px;
+}
+
+.ligne-tache.grande .titre-tache {
+  font-size: 16px;
+}
+
+.ligne-tache .case-ronde svg {
+  width: 14px;
+  height: 14px;
+}
+
+.trace-coche {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 16;
+  stroke-dashoffset: 16;
+  transition: stroke-dashoffset 260ms var(--courbe-douce) 80ms;
+}
+
+.case-ronde.cochee .trace-coche {
+  stroke-dashoffset: 0;
+}
+
+.case-ronde:hover:not(.cochee) .trace-coche {
+  stroke-dashoffset: 0;
+  opacity: 0.6;
+}
+
+.titre-tache {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.texte-barrable {
+  position: relative;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color var(--d-clic);
+}
+
+/* Le texte se barre d'un trait qui avance de gauche à droite. */
+.texte-barrable::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 52%;
+  height: 1px;
+  width: 100%;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 320ms var(--courbe-douce);
+}
+
+.ligne-tache.faite .texte-barrable {
+  color: var(--texte-pale);
+}
+
+.ligne-tache.faite .texte-barrable::after {
+  transform: scaleX(1);
+}
+
+.point-urgent {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--urgent);
+  flex-shrink: 0;
+}
+
+.horaire-tache {
+  font-size: 12.5px;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.ligne-tache .retirer {
+  opacity: 0;
+  transition: opacity var(--d-survol);
+}
+
+.ligne-tache:hover .retirer,
+.ligne-tache .retirer:focus-visible {
+  opacity: 1;
+}
+
+.ligne-choisir {
+  position: relative;
+}
+
+.choisir-priorite {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 14px 4px;
+  background: none;
+  border: none;
+  border-bottom: 1px dashed var(--bordure);
+  color: var(--texte-pale);
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.choisir-priorite:hover {
+  color: var(--texte-doux);
+}
+
+.case-ronde.case-vide {
+  border-style: dashed;
+  border-color: var(--texte-pale);
+}
+
+.choix-priorite {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 36px;
+  width: min(440px, 90%);
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+  background: var(--surface-calque);
+  box-shadow: var(--ombre);
+  display: flex;
+  flex-direction: column;
+  animation: apparition var(--d-clic) var(--courbe-douce);
+}
+
+.choix-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--rayon-petit);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choix-ligne:hover,
+.choix-ligne:focus-visible {
+  background: var(--surface-2);
+}
+
+.choix-ligne .ligne-titre {
+  flex: 1;
+}
+
+.choix-nouvelle {
+  color: var(--texte-doux);
+  border-top: 1px solid var(--bordure);
+  border-radius: 0 0 var(--rayon-petit) var(--rayon-petit);
+}
+
+.etiquette.en-retard {
+  color: var(--urgent);
+}
+
+/* Rituels du jour */
+.liste-rituels {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.rituel {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-bouton);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--d-survol);
+}
+
+.rituel:hover {
+  border-color: var(--accent);
+}
+
+.rituel-anneau {
+  grid-row: span 2;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--surface-3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: transparent;
+  transition: border-color var(--d-clic), color var(--d-clic);
+}
+
+.rituel.fait .rituel-anneau {
+  border-color: var(--accent);
+  color: var(--accent);
+  animation: rebond-coche var(--d-clic) var(--courbe-rebond);
+}
+
+/* Onde fine qui part de l'anneau quand on coche. */
+.rituel.fait .rituel-anneau::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  border: 1px solid var(--accent);
+  animation: onde 600ms var(--courbe-douce) forwards;
+}
+
+@keyframes onde {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.rituel-nom {
+  font-size: 13.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rituel-serie {
+  font-size: 12px;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fil du jour */
+.fil {
+  position: relative;
+  margin-top: 4px;
+}
+
+.fil-vide {
+  margin: 0 0 4px;
+}
+
+.fil-heure {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.fil-heure span {
+  position: absolute;
+  top: -8px;
+  left: 0;
+  font-size: 11px;
+  line-height: 1;
+  padding-right: 8px;
+  background: var(--fond);
+  color: var(--texte-pale);
+  font-variant-numeric: tabular-nums;
+}
+
+.fil-bloc {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--rayon-petit);
+  background: var(--surface-calque);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+}
+
+.fil-bloc.court {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-block: 0;
+}
+
+.fil-evenement {
+  border-left: 2px solid var(--accent);
+}
+
+.fil-tache {
+  cursor: pointer;
+  border-left: 2px solid var(--texte-pale);
+}
+
+.fil-tache:hover {
+  background: var(--surface-calque-2);
+}
+
+.fil-tache.faite .fil-bloc-titre {
+  text-decoration: line-through;
+  color: var(--texte-pale);
+}
+
+.fil-bloc-heure {
+  font-size: 11.5px;
+  color: var(--texte-doux);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fil-bloc-titre {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fil-maintenant {
+  position: absolute;
+  left: 48px;
+  right: 0;
+  height: 1px;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.fil-maintenant::before {
+  content: "";
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.fil-maintenant span {
+  position: absolute;
+  right: 0;
+  top: -16px;
+  font-size: 11px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensuite et Demain */
+.cartes-bas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.carte-petite {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.carte-petite p {
+  margin: 0;
+}
+
+.carte-petite-titre {
+  font-size: 15px;
+}
+
+/* Rituels du matin et du soir */
+.rituel-panneau {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.rituel-panneau .intitule {
+  margin-bottom: 8px;
+}
+
+.liste-choix-matin,
+.liste-report {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.choix-matin {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-petit);
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choix-matin:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.choix-matin.choisie {
+  border-color: var(--accent);
+}
+
+.choix-matin .ligne-titre {
+  flex: 1;
+}
+
+.rang-matin {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--texte-pale);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.choix-matin.choisie .rang-matin {
+  background: var(--degrade-accent);
+  border-color: var(--accent);
+  color: var(--sur-accent);
+}
+
+.liste-report li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.liste-report .ligne-titre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.segments {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-bouton);
+  flex-shrink: 0;
+}
+
+.segment {
+  padding: 4px 10px;
+  background: none;
+  border: none;
+  border-radius: var(--rayon-bouton);
+  color: var(--texte-doux);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.segment.actif {
+  background: var(--surface-3);
+  color: var(--texte);
+}
+
+@media (max-width: 900px) {
+  .cartes-bas {
+    grid-template-columns: 1fr;
   }
 }

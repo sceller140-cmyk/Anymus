@@ -11,6 +11,8 @@ interface Props {
   /** Objectifs proposés pour le lien (V2). */
   objectifs?: Objectif[];
   objectifInitial?: number;
+  /** Jour prévu pour une nouvelle tâche (vue Jour). */
+  jourInitial?: string;
   onFermer: () => void;
   onEnregistre: (t: Tache) => void;
 }
@@ -21,6 +23,7 @@ export function FormulaireTache({
   categories,
   objectifs = [],
   objectifInitial,
+  jourInitial,
   onFermer,
   onEnregistre,
 }: Props) {
@@ -33,6 +36,11 @@ export function FormulaireTache({
     categorie: tache?.categorie ?? "",
     statut: tache?.statut ?? statutInitial,
     objectif_id: tache ? tache.objectif_id : (objectifInitial ?? null),
+    jour_planifie: tache ? tache.jour_planifie : (jourInitial ?? null),
+    heure_debut: tache?.heure_debut ?? null,
+    heure_fin: tache?.heure_fin ?? null,
+    duree_estimee_min: tache?.duree_estimee_min ?? null,
+    rang_du_jour: tache?.rang_du_jour ?? null,
   }));
   // Objectifs proposés : ceux en cours ou en pause, plus celui déjà lié s'il est terminé.
   const choix = objectifs.filter(
@@ -131,6 +139,61 @@ export function FormulaireTache({
                   <option key={cat} value={cat} />
                 ))}
               </datalist>
+            </label>
+          </div>
+          <div className="champs-ligne">
+            <label className="champ">
+              <span>
+                {c.jourPlanifie} <em>({t.commun.facultatif})</em>
+              </span>
+              <input
+                type="date"
+                value={saisie.jour_planifie ?? ""}
+                onChange={(e) => {
+                  const jour = e.target.value || null;
+                  // Sans jour, ni créneau ni place parmi « les trois ».
+                  setSaisie((s) => ({
+                    ...s,
+                    jour_planifie: jour,
+                    ...(jour ? {} : { heure_debut: null, heure_fin: null, rang_du_jour: null }),
+                  }));
+                }}
+              />
+            </label>
+            <label className="champ">
+              <span>
+                {c.debut} <em>({t.commun.facultatif})</em>
+              </span>
+              <input
+                type="time"
+                value={saisie.heure_debut ?? ""}
+                disabled={!saisie.jour_planifie}
+                onChange={(e) => maj("heure_debut", e.target.value || null)}
+              />
+            </label>
+            <label className="champ">
+              <span>
+                {c.fin} <em>({t.commun.facultatif})</em>
+              </span>
+              <input
+                type="time"
+                value={saisie.heure_fin ?? ""}
+                disabled={!saisie.heure_debut}
+                onChange={(e) => maj("heure_fin", e.target.value || null)}
+              />
+            </label>
+            <label className="champ">
+              <span>
+                {c.duree} <em>({t.commun.facultatif})</em>
+              </span>
+              <input
+                type="number"
+                min={1}
+                max={1440}
+                step={5}
+                value={saisie.duree_estimee_min ?? ""}
+                onChange={(e) => maj("duree_estimee_min", e.target.value ? Math.round(Number(e.target.value)) : null)}
+              />
             </label>
           </div>
           {choix.length > 0 && (

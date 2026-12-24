@@ -50,7 +50,7 @@ soit l'accent choisi.
 | 2 | Alléger l'accueil et les Réglages : citation, carte objectif à long terme (valeur gardée), carte résumé, choix de langue retirés. Focus, Budget et Statistiques restent dans la barre latérale (choix de Clive, 16/12) | fait |
 | 3 | Rail Jour / Semaine / Cap (touches 1, 2, 3) et transitions de zoom ; Focus, Budget et Statistiques gardés sous un trait ; Semaine = Tâches + Agenda, Cap = Objectifs + Habitudes en onglets (provisoire) | fait |
 | 4 | Magasin de données partagé, mises à jour immédiates, silhouettes de chargement, « Annuler » 5 s au lieu des confirmations de suppression | fait |
-| 5 | Vue Jour | à faire |
+| 5 | Vue Jour : intention, anneau du jour, les trois (vraies tâches), rituels, fil horaire, Ensuite et Demain ; rituel du matin et clôture du soir ; « habitudes » devient « rituels » dans l'interface ; migration 4 | fait |
 | 6 | Capture rapide Ctrl K | à faire |
 | 7 | Caps et jalons | à faire |
 | 8 | Vues Semaine et Cap | à faire |
@@ -89,3 +89,24 @@ migration, avec sauvegarde datée avant.
 - Confirmations gardées : import qui remplace les données, effacement des exemples. Un import
   abandonne les suppressions encore en attente.
 - Premier chargement : silhouettes (`src/composants/Silhouettes.tsx`).
+
+## Vue Jour (étape 5)
+
+- Migration 4 (`src-tauri/src/db.rs`) : sur `taches`, colonnes facultatives `jour_planifie`,
+  `heure_debut`, `heure_fin`, `duree_estimee_min`, `rang_du_jour` (1 à 3) ; nouvelle table `journees`
+  (date, intention, matin_fait_le, soir_fait_le).
+- Les priorités en texte libre d'aujourd'hui et des jours futurs deviennent de vraies tâches (jour
+  prévu = leur date, place = leur rang, terminées si cochées), puis sont retirées de `priorites_jour`
+  pour ne jamais être converties deux fois. Les priorités passées restent dans la table (historique,
+  plus affichées). Même conversion à l'import d'une ancienne sauvegarde JSON.
+- Une seule tâche par place parmi « les trois » d'un jour : l'ancienne la cède. Changer le jour prévu
+  d'une tâche retire son créneau et sa place.
+- Vue Jour (`src/pages/Accueil.tsx`) : en-tête (date, salutation, intention cliquable, anneau des tâches
+  prévues aujourd'hui), les trois et les autres tâches du jour, rituels du jour, fil horaire 7 h – 22 h
+  (élargi si besoin) avec la ligne « maintenant », cartes Ensuite et Demain.
+- Rituel du matin et clôture du soir : `src/composants/RituelsJournee.tsx`. Le matin s'ouvre à la
+  première ouverture de la journée ; « Plus tard » le ferme jusqu'au lendemain. « Clôturer la journée »
+  apparaît à partir de 18 h : reporter à demain, plus tard cette semaine (après-demain), sans date, ou
+  laisser.
+- Le formulaire de tâche permet de choisir le jour prévu, le créneau et la durée estimée.
+- Pas encore de bouton Focus (étape 9).

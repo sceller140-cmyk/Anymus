@@ -27,6 +27,7 @@
   /* Calques posés sur le contenu (fenêtres, notifications, listes déroulantes) :
      même teinte qu'une surface à 6 %, mais opaque pour rester lisible. */
   --surface-calque: #18181a;
+  --surface-calque-2: #202022;
   --voile: rgba(5, 5, 7, 0.72);
 
   /* Traits : une seule épaisseur de 1 px */

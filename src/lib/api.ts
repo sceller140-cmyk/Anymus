@@ -23,6 +23,12 @@ export interface Tache {
   termine_le: string | null;
   demo: boolean;
   objectif_id: number | null;
+  // V2.5 (étape 5) : planification dans la journée.
+  jour_planifie: string | null; // AAAA-MM-JJ, jour où la tâche est prévue
+  heure_debut: string | null; // HH:MM
+  heure_fin: string | null;
+  duree_estimee_min: number | null;
+  rang_du_jour: number | null; // 1 à 3 : place parmi « les trois »
 }
 
 export interface SaisieTache {
@@ -33,6 +39,19 @@ export interface SaisieTache {
   categorie: string;
   statut: Statut;
   objectif_id: number | null;
+  jour_planifie: string | null;
+  heure_debut: string | null;
+  heure_fin: string | null;
+  duree_estimee_min: number | null;
+  rang_du_jour: number | null;
+}
+
+/** Intention du jour et rituels du matin et du soir (V2.5, étape 5). */
+export interface Journee {
+  date: string;
+  intention: string;
+  matin_fait_le: string | null;
+  soir_fait_le: string | null;
 }
 
 export interface Evenement {
@@ -53,13 +72,6 @@ export interface SaisieEvenement {
   date: string;
   heure_debut: string | null;
   heure_fin: string | null;
-}
-
-export interface PrioriteJour {
-  date: string;
-  rang: number;
-  texte: string;
-  faite: boolean;
 }
 
 export interface InfosApp {
@@ -176,6 +188,8 @@ export const api = {
   creerTache: (saisie: SaisieTache) => invoke<Tache>("tache_creer", { saisie }),
   modifierTache: (id: number, saisie: SaisieTache) => invoke<Tache>("tache_modifier", { id, saisie }),
   deplacerTache: (id: number, statut: Statut) => invoke<Tache>("tache_deplacer", { id, statut }),
+  planifierTache: (id: number, jour: string | null, rang: number | null) =>
+    invoke<Tache>("tache_planifier", { id, jour, rang }),
   supprimerTache: (id: number) => invoke<void>("tache_supprimer", { id }),
 
   evenements: () => invoke<Evenement[]>("evenements_lister"),
@@ -184,8 +198,9 @@ export const api = {
     invoke<Evenement>("evenement_modifier", { id, saisie }),
   supprimerEvenement: (id: number) => invoke<void>("evenement_supprimer", { id }),
 
-  priorites: (date: string) => invoke<PrioriteJour[]>("priorites_lister", { date }),
-  definirPriorite: (priorite: PrioriteJour) => invoke<PrioriteJour>("priorite_definir", { priorite }),
+  journee: (date: string) => invoke<Journee>("journee_lire", { date }),
+  definirIntention: (date: string, intention: string) => invoke<Journee>("journee_intention", { date, intention }),
+  marquerRituel: (date: string, moment: "matin" | "soir") => invoke<Journee>("journee_rituel", { date, moment }),
 
   objectifs: () => invoke<Objectif[]>("objectifs_lister"),
   creerObjectif: (saisie: SaisieObjectif) => invoke<unknown>("objectif_creer", { saisie }),

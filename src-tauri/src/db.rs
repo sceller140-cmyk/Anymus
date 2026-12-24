@@ -9,13 +9,38 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// Version actuelle du schéma. À augmenter à chaque nouvelle migration.
-pub const VERSION_SCHEMA: i32 = 3;
+pub const VERSION_SCHEMA: i32 = 4;
 
 /// Nombre de sauvegardes automatiques conservées.
 pub const SAUVEGARDES_GARDEES: usize = 7;
 
 /// Horodatage UTC au format ISO, calculé par SQLite.
 pub const SQL_MAINTENANT: &str = "strftime('%Y-%m-%dT%H:%M:%SZ','now')";
+
+/// Conversion des priorités du jour en texte libre (V1/V2) en vraies tâches (V2.5, étape 5).
+/// Chaque priorité non vide d'aujourd'hui ou d'un jour futur (heure du Cameroun) devient une tâche
+/// planifiée ce jour-là, à ce rang parmi « les trois », terminée si elle était cochée ; elle est
+/// alors retirée de `priorites_jour` pour ne jamais être convertie deux fois. Les priorités passées
+/// restent dans la table comme historique. Utilisée par la migration 4 et par l'import JSON.
+macro_rules! sql_conversion_priorites {
+    () => {
+        r#"
+    INSERT INTO taches (titre, description, priorite, categorie, statut, position, cree_le, modifie_le,
+                        termine_le, demo, jour_planifie, rang_du_jour)
+    SELECT substr(trim(texte), 1, 200), '', 'normale', '',
+           CASE WHEN faite THEN 'termine' ELSE 'a_faire' END,
+           (SELECT COALESCE(MAX(position), -1) + 1 FROM taches),
+           strftime('%Y-%m-%dT%H:%M:%SZ','now'), strftime('%Y-%m-%dT%H:%M:%SZ','now'),
+           CASE WHEN faite THEN strftime('%Y-%m-%dT%H:%M:%SZ','now') END,
+           0, date, rang
+    FROM priorites_jour
+    WHERE date >= date('now','+1 hour') AND trim(texte) <> ''
+    ORDER BY date, rang;
+    DELETE FROM priorites_jour WHERE date >= date('now','+1 hour');
+    "#
+    };
+}
+pub const SQL_CONVERSION_PRIORITES: &str = sql_conversion_priorites!();
 
 /// Migrations, dans l'ordre. La migration d'indice 0 amène le schéma en version 1, etc.
 /// Ne jamais modifier une migration déjà livrée : en ajouter une nouvelle à la fin.
@@ -122,6 +147,26 @@ const MIGRATIONS: &[&str] = &[
     UPDATE parametres SET valeur = 'or'
     WHERE cle = 'accent' AND valeur NOT IN ('or','platine','jade','indigo');
     "#,
+    // Version 4 (V2.5, étape 5) : vue Jour. Créneau, durée et rang parmi « les trois » sur les
+    // tâches (tout est facultatif), table des journées (intention, rituels du matin et du soir),
+    // puis conversion des priorités d'aujourd'hui et des jours futurs en tâches.
+    concat!(
+        r#"
+    ALTER TABLE taches ADD COLUMN jour_planifie TEXT;
+    ALTER TABLE taches ADD COLUMN heure_debut TEXT;
+    ALTER TABLE taches ADD COLUMN heure_fin TEXT;
+    ALTER TABLE taches ADD COLUMN duree_estimee_min INTEGER;
+    ALTER TABLE taches ADD COLUMN rang_du_jour INTEGER CHECK (rang_du_jour BETWEEN 1 AND 3);
+    CREATE INDEX idx_taches_jour ON taches(jour_planifie);
+    CREATE TABLE journees (
+        date          TEXT PRIMARY KEY,
+        intention     TEXT NOT NULL DEFAULT '',
+        matin_fait_le TEXT,
+        soir_fait_le  TEXT
+    );
+    "#,
+        sql_conversion_priorites!()
+    ),
 ];
 
 /// Chemins utilisés par l'application.
@@ -482,6 +527,72 @@ mod tests {
         assert_eq!(compter(&conn, "validations_habitude"), 0);
         // Les données V1 passent par les fonctions habituelles sans erreur.
         assert_eq!(crate::modele::lister_taches(&conn).unwrap().len(), 7);
+    }
+
+    /// Étape 5 : sur une base V2 (schéma 3), les priorités du jour et des jours futurs deviennent
+    /// des tâches ; les priorités passées restent dans la table ; rien d'autre ne change.
+    #[test]
+    fn migration_4_convertit_les_priorites_en_taches() {
+        let d = dossier_temp("v3-vers-v4");
+        let chemins = Chemins::depuis_dossier(&d);
+        let jour = |conn: &Connection, n: i32| -> String {
+            conn.query_row(&format!("SELECT date('now','+1 hour','{n:+} days')"), [], |r| r.get(0)).unwrap()
+        };
+        let (hier, aujourdhui, demain) = {
+            let mut conn = Connection::open(&chemins.base).unwrap();
+            for (i, sql) in MIGRATIONS[..3].iter().enumerate() {
+                let tx = conn.transaction().unwrap();
+                tx.execute_batch(sql).unwrap();
+                tx.pragma_update(None, "user_version", i as i32 + 1).unwrap();
+                tx.commit().unwrap();
+            }
+            injecter_demo_si_premier_lancement(&conn).unwrap();
+            let (h, a, d) = (jour(&conn, -1), jour(&conn, 0), jour(&conn, 1));
+            conn.execute_batch(&format!(
+                "INSERT INTO taches (titre, statut, position, cree_le, modifie_le) VALUES ('Existante', 'a_faire', 7, 'a', 'b');
+                 INSERT INTO priorites_jour (date, rang, texte, faite) VALUES
+                    ('{h}', 1, 'Passée', 1), ('{h}', 2, 'Passée 2', 0),
+                    ('{a}', 1, '  Rendre le TP  ', 1), ('{a}', 3, 'Réviser', 0),
+                    ('{d}', 2, 'Appeler Maman', 0);"
+            ))
+            .unwrap();
+            (h, a, d)
+        };
+        let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        // Sauvegarde faite avant la migration (encore en schéma 3, priorités intactes).
+        let copie = Connection::open(sauvegarde.unwrap()).unwrap();
+        assert_eq!(copie.query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0)).unwrap(), 3);
+        assert_eq!(compter(&copie, "priorites_jour"), 5);
+
+        // Priorités passées gardées, les autres converties puis retirées.
+        let restantes: Vec<String> = {
+            let mut st = conn.prepare("SELECT date || ':' || rang || ':' || texte FROM priorites_jour ORDER BY date, rang").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect()
+        };
+        assert_eq!(restantes, vec![format!("{hier}:1:Passée"), format!("{hier}:2:Passée 2")]);
+        let converties: Vec<(String, String, String, i64, bool)> = {
+            let mut st = conn
+                .prepare("SELECT titre, statut, jour_planifie, rang_du_jour, termine_le IS NOT NULL FROM taches WHERE jour_planifie IS NOT NULL ORDER BY jour_planifie, rang_du_jour")
+                .unwrap();
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))).unwrap().map(|x| x.unwrap()).collect()
+        };
+        assert_eq!(
+            converties,
+            vec![
+                ("Rendre le TP".into(), "termine".into(), aujourdhui.clone(), 1, true),
+                ("Réviser".into(), "a_faire".into(), aujourdhui.clone(), 3, false),
+                ("Appeler Maman".into(), "a_faire".into(), demain.clone(), 2, false),
+            ]
+        );
+        // Les tâches existantes (6 exemples + 1) sont toujours là, sans jour planifié.
+        assert_eq!(compter(&conn, "taches"), 10);
+        assert_eq!(compter(&conn, "taches WHERE titre = 'Existante' AND position = 7 AND jour_planifie IS NULL"), 1);
+        assert_eq!(compter(&conn, "journees"), 0);
+        // Un redémarrage ne reconvertit rien.
+        drop(conn);
+        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        assert_eq!(compter(&conn, "taches"), 10);
+        assert_eq!(crate::modele::lister_taches(&conn).unwrap().len(), 10);
     }
 
     /// Vérifie la migration sur une COPIE d'une vraie base (jamais l'originale).

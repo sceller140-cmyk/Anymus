@@ -499,6 +499,7 @@ mod tests {
             categorie: String::new(),
             statut: "a_faire".into(),
             objectif_id: Some(an.id),
+            ..Default::default()
         };
         let t1 = creer_tache(&conn, &tache("T1")).unwrap();
         let t2 = creer_tache(&conn, &tache("T2")).unwrap();
@@ -541,6 +542,7 @@ mod tests {
             categorie: String::new(),
             statut: "a_faire".into(),
             objectif_id: Some(999),
+            ..Default::default()
         };
         assert_eq!(creer_tache(&conn, &s).unwrap_err(), "objectif_introuvable");
     }
