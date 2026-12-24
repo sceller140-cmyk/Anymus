@@ -1742,7 +1742,12 @@ select option {
 .anneau-plein {
   stroke: var(--accent);
   stroke-linecap: round;
-  transition: stroke-dashoffset 700ms var(--courbe-douce);
+  transition: stroke-dashoffset var(--d-nombre) var(--courbe-standard);
+}
+
+/* L'anneau du Jour suit le pourcentage animé image par image : pas de transition en plus. */
+.anneau-jour .anneau-plein {
+  transition: none;
 }
 
 .anneau-chiffre {
@@ -1847,33 +1852,27 @@ select option {
 }
 
 .texte-barrable {
-  position: relative;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--d-clic);
+  transition: color var(--d-barre) var(--courbe-standard);
 }
 
-/* Le texte se barre d'un trait qui avance de gauche à droite. */
-.texte-barrable::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 52%;
-  height: 1px;
-  width: 100%;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 320ms var(--courbe-douce);
+/* Le trait qui barre la tâche avance de gauche à droite (départ doux, accélération, arrivée douce).
+   C'est un fond d'une ligne de 1 px sur le texte lui-même : sur un titre de plusieurs lignes, il
+   barre la première ligne, puis la suivante, comme un stylo. Décocher le retire de droite à gauche. */
+.trait-barre {
+  background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0% 1px;
+  transition: background-size var(--d-barre-retrait) var(--courbe-standard);
+}
+
+.faite .trait-barre {
+  background-size: 100% 1px;
+  transition-duration: var(--d-barre);
 }
 
 .ligne-tache.faite .texte-barrable {
   color: var(--texte-pale);
-}
-
-.ligne-tache.faite .texte-barrable::after {
-  transform: scaleX(1);
 }
 
 .point-urgent {
@@ -2464,10 +2463,12 @@ select option {
   color: var(--texte-pale);
 }
 
+:root[data-animations="jamais"] :is(.capture-fond, .capture, .etiquette-capture) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .capture-fond,
-  .capture,
-  .etiquette-capture {
+  :root[data-animations="systeme"] :is(.capture-fond, .capture, .etiquette-capture) {
     animation: none;
   }
 }
@@ -2674,7 +2675,6 @@ select option {
 }
 
 .tache-semaine.faite .texte-barrable {
-  text-decoration: line-through;
   color: var(--texte-pale);
 }
 
@@ -3028,10 +3028,6 @@ select option {
   opacity: 1;
 }
 
-.tache-semaine-titre .texte-barrable::after {
-  display: none;
-}
-
 /* ---------- V2.5 étape 9 : Focus en calque ---------- */
 
 /* Fond noir uni : pas de lueur ni de halo (règle sur les fonds). */
@@ -3211,10 +3207,23 @@ li:hover > .bouton-focus,
   color: var(--texte);
 }
 
+/* Dans la Semaine, les colonnes sont étroites : le bouton se pose par-dessus le coin de la carte
+   au lieu de prendre de la place au titre. */
+.tache-semaine {
+  position: relative;
+}
+
 .tache-semaine .bouton-focus {
-  align-self: center;
+  position: absolute;
+  top: 6px;
+  right: 6px;
   padding: 1px 7px;
   font-size: 11px;
+  background: var(--surface-2);
+}
+
+.tache-semaine .bouton-focus:hover {
+  background: var(--surface-3);
 }
 
 .focus-total {

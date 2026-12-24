@@ -354,6 +354,13 @@ const fr = {
     prenom: "Prénom (pour le message d'accueil)",
     accent: "Couleur d'accent",
     accents: { or: "Or", platine: "Platine", jade: "Jade", indigo: "Indigo" },
+    animations: "Animations",
+    animationsChoix: { toujours: "Toujours", systeme: "Suivre Windows", jamais: "Jamais" },
+    animationsAide: {
+      toujours: "Anymus s'anime même si les effets d'animation de Windows sont coupés.",
+      systeme: "Anymus s'anime seulement si les effets d'animation de Windows sont activés.",
+      jamais: "Aucune animation : tout change d'un coup.",
+    },
     enregistre: "Enregistré",
     exemples: "Données d'exemple",
     exemplesTexte: (t: number, e: number, o: boolean) =>

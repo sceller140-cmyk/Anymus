@@ -9,6 +9,7 @@ import { useDonnees } from "../magasin";
 import { ajouterJours, formaterDateCourte, formaterDateLongue, heureDuJour, heureLocale } from "../lib/dates";
 import type { Vue } from "../navigation";
 import { useFocus } from "../focus";
+import { courbeStandard, moinsDAnimations } from "../lib/mouvement";
 import { dureeLisible } from "../lib/focus";
 import { BoutonFocus } from "../composants/BoutonFocus";
 import { Icone } from "../composants/Icone";
@@ -23,13 +24,17 @@ export function tacheEnRetard(x: Tache, jour: string): boolean {
   return x.statut !== "termine" && ((!!x.echeance && x.echeance < jour) || (!!x.jour_planifie && x.jour_planifie < jour));
 }
 
-/** Nombre qui compte jusqu'à sa nouvelle valeur (700 ms), sauf si Windows demande moins d'animations. */
-function useCompteur(cible: number, duree = 700): number {
+/**
+ * Nombre qui glisse jusqu'à sa nouvelle valeur, à la hausse comme à la baisse : lent au départ,
+ * rapide au milieu, doux à l'arrivée (courbe standard de Material Design, 600 ms).
+ * L'anneau suit le même nombre, donc il bouge en même temps. Sans animation si le réglage le demande.
+ */
+function useCompteur(cible: number, duree = 600): number {
   const [valeur, setValeur] = useState(cible);
   const depart = useRef(cible);
   useEffect(() => {
     const de = depart.current;
-    if (de === cible || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (de === cible || moinsDAnimations()) {
       depart.current = cible;
       setValeur(cible);
       return;
@@ -38,7 +43,7 @@ function useCompteur(cible: number, duree = 700): number {
     let id = 0;
     const pas = (t: number) => {
       const p = Math.min(1, (t - debut) / duree);
-      const v = Math.round(de + (cible - de) * (1 - Math.pow(1 - p, 3)));
+      const v = de + (cible - de) * courbeStandard(p);
       depart.current = v;
       setValeur(v);
       if (p < 1) id = requestAnimationFrame(pas);
@@ -287,7 +292,7 @@ function EnTete(p: {
           />
         </svg>
         <span className="anneau-chiffre">
-          {p.pourcent}
+          {Math.round(p.pourcent)}
           <small>%</small>
         </span>
       </div>
@@ -324,7 +329,9 @@ function LigneTache(p: {
       </button>
       <button className="ligne-titre titre-tache" onClick={p.onOuvrir}>
         {x.priorite === "urgente" && !faite && <span className="point-urgent" aria-label={t.taches.priorites.urgente} />}
-        <span className="texte-barrable">{x.titre}</span>
+        <span className="texte-barrable">
+          <span className="trait-barre">{x.titre}</span>
+        </span>
       </button>
       {x.heure_debut && <span className="horaire-tache">{x.heure_fin ? `${x.heure_debut} – ${x.heure_fin}` : x.heure_debut}</span>}
       {minutesFocus > 0 && <span className="focus-total" title={t.focus.total(dureeLisible(minutesFocus))}>{dureeLisible(minutesFocus)}</span>}

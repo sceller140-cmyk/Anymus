@@ -224,3 +224,19 @@ trois » se choisit dans la vue Jour) et le statut « en cours », retiré à la
   aujourd'hui ») et sur la carte du cap (jalons compris).
 - **Honnêteté** : aucune mesure automatique des réseaux sociaux ni blocage d'applications ; les
   interruptions sont déclarées à la main. La notification Windows de fin arrive à l'étape 11.
+
+## Retour de Clive du 24/12 : animations du pourcentage et de la tâche barrée
+
+- Il ne voyait aucun mouvement : les effets d'animation de Windows sont coupés sur son PC et Anymus
+  suivait ce réglage. Nouveau réglage dans Réglages, « Animations » : Toujours (par défaut),
+  Suivre Windows, Jamais. Il est posé sur `<html data-animations>` et lu par le CSS et par
+  `src/lib/mouvement.ts`. Les réglages de Windows ne sont pas modifiés.
+- Courbe : la courbe « standard » de Material Design, `cubic-bezier(0.4, 0, 0.2, 1)`, pour ce qui
+  change sur place (départ en douceur, accélération, arrivée en douceur). Durées dans la plage
+  recommandée par Material et Fluent (de 200 à 600 ms selon la taille du changement) :
+  600 ms pour le pourcentage et l'anneau (dans les deux sens), 450 ms pour le trait qui barre une
+  tâche, 250 ms pour le trait qui se retire (un retour est plus court qu'une arrivée).
+- Le trait est un fond de 1 px sur le texte : sur un titre de plusieurs lignes (Semaine), il barre
+  une ligne après l'autre.
+- Au passage : dans la Semaine, le bouton « Focus » se pose sur le coin de la carte au lieu de
+  rétrécir le titre.

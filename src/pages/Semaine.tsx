@@ -458,7 +458,9 @@ const CarteSemaine = memo(function CarteSemaine(p: PropsCarte) {
       </button>
       <button className="tache-semaine-titre" onClick={p.onOuvrir} title={t.commun.modifier} tabIndex={-1}>
         {x.priorite === "urgente" && !faite && <span className="point-urgent" aria-label={t.taches.priorites.urgente} />}
-        <span className="texte-barrable">{x.titre}</span>
+        <span className="texte-barrable">
+          <span className="trait-barre">{x.titre}</span>
+        </span>
         {(x.heure_debut || (p.avecEcheance && x.echeance) || x.demo || minutesFocus > 0) && (
           <span className="tache-semaine-meta">
             {x.heure_debut && <span>{x.heure_debut}</span>}

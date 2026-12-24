@@ -12,7 +12,9 @@ pub const PRIORITES: [&str; 4] = ["basse", "normale", "elevee", "urgente"];
 pub const STATUTS: [&str; 3] = ["a_faire", "en_cours", "termine"];
 
 /// Paramètres modifiables depuis l'interface.
-pub const PARAMETRES_PUBLICS: [&str; 4] = ["accent", "langue", "prenom", "objectif_long_terme"];
+pub const PARAMETRES_PUBLICS: [&str; 5] = ["accent", "langue", "prenom", "objectif_long_terme", "animations"];
+/// Animations de l'interface : toujours, en suivant le réglage de Windows, ou jamais.
+pub const ANIMATIONS: [&str; 3] = ["toujours", "systeme", "jamais"];
 /// Paramètres internes, conservés dans les sauvegardes JSON.
 pub const PARAMETRES_INTERNES: [&str; 3] =
     ["demo_injectee", "objectif_long_terme_demo", "habitudes_initiales_creees"];
@@ -685,6 +687,7 @@ pub fn valider_parametre(cle: &str, valeur: &str) -> Result<(), String> {
     match cle {
         "accent" if convertir_accent(valeur).is_none() => Err("valeur_invalide".into()),
         "langue" if !LANGUES.contains(&valeur) => Err("valeur_invalide".into()),
+        "animations" if !ANIMATIONS.contains(&valeur) => Err("valeur_invalide".into()),
         "prenom" if valeur.chars().count() > 60 => Err("titre_trop_long".into()),
         "objectif_long_terme" if valeur.chars().count() > 500 => Err("texte_trop_long".into()),
         c if PARAMETRES_PUBLICS.contains(&c) => Ok(()),
@@ -864,6 +867,9 @@ pub mod tests {
         assert_eq!(l[1].texte, "Sport");
         assert!(l[1].faite && l[0].texte.is_empty());
         assert!(definir_parametre(&conn, "accent", "rose").is_err());
+        assert!(definir_parametre(&conn, "animations", "parfois").is_err());
+        definir_parametre(&conn, "animations", "systeme").unwrap();
+        assert_eq!(lire_parametre(&conn, "animations").as_deref(), Some("systeme"));
         for a in ACCENTS {
             assert_eq!(convertir_accent(a), Some(a));
         }

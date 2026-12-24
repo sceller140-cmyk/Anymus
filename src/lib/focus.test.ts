@@ -42,3 +42,18 @@ test("focus : lecture dans Ctrl K", () => {
   assert.equal(lireFocus("focaliser"), null);
   assert.equal(lireFocus("Préparer le focus"), null);
 });
+
+import { bezier, courbeStandard } from "./mouvement.ts";
+test("mouvement : la courbe démarre doucement, accélère, puis ralentit", () => {
+  assert.equal(courbeStandard(0), 0);
+  assert.equal(courbeStandard(1), 1);
+  const lin = bezier(0, 0, 1, 1);
+  assert.ok(Math.abs(lin(0.37) - 0.37) < 1e-4);
+  // Vitesse : faible au début, forte au milieu, faible à la fin.
+  const v = (a: number, b: number) => (courbeStandard(b) - courbeStandard(a)) / (b - a);
+  assert.ok(v(0, 0.05) < v(0.2, 0.3));
+  assert.ok(v(0.9, 1) < v(0.2, 0.3));
+  // Toujours croissante.
+  let avant = 0;
+  for (let i = 1; i <= 100; i++) { const c = courbeStandard(i / 100); assert.ok(c >= avant); avant = c; }
+});

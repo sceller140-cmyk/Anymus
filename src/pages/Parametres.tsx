@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { COULEURS_ACCENT, accentValide, useApp } from "../contexte";
+import { REGLAGES_ANIMATIONS, reglageAnimations } from "../lib/mouvement";
 import { ACCENTS, api, type InfosApp, type ResumeDemo, type ResumeImport } from "../lib/api";
 import { formaterInstant, horodatageFichier } from "../lib/dates";
 import { Confirmation } from "../composants/Modale";
@@ -33,6 +34,7 @@ export function Parametres() {
   useEffect(() => setPrenom(parametres.prenom ?? ""), [parametres.prenom]);
 
   const accentActuel = accentValide(parametres.accent);
+  const animations = reglageAnimations(parametres.animations);
 
   async function effacerDemo() {
     setConfirmerDemo(false);
@@ -130,6 +132,25 @@ export function Parametres() {
               />
             ))}
             <span className="texte-doux">{p.accents[accentActuel as keyof typeof p.accents]}</span>
+          </div>
+        </div>
+        <div className="reglage">
+          <span className="reglage-libelle">{p.animations}</span>
+          <div>
+            <div className="segments" role="group" aria-label={p.animations}>
+              {REGLAGES_ANIMATIONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  className={animations === r ? "actif" : ""}
+                  aria-pressed={animations === r}
+                  onClick={() => definirParametre("animations", r)}
+                >
+                  {p.animationsChoix[r]}
+                </button>
+              ))}
+            </div>
+            <p className="texte-doux petit">{p.animationsAide[animations]}</p>
           </div>
         </div>
       </section>

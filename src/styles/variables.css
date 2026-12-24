@@ -75,16 +75,32 @@
   --d-vue: 420ms;
   --courbe-douce: cubic-bezier(0.22, 1, 0.36, 1);
   --courbe-rebond: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* Courbe « standard » de Material Design : départ en douceur, accélération, arrivée en douceur.
+     Pour ce qui change sur place (pourcentage, trait qui barre une tâche). */
+  --courbe-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --d-nombre: 600ms; /* pourcentage et anneau (même valeur dans src/pages/Accueil.tsx) */
+  --d-barre: 450ms; /* le trait barre la tâche */
+  --d-barre-retrait: 250ms; /* le trait se retire : un retour est plus court qu'une arrivée */
 
   /* Typographie */
   --police-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --police-titre: "Instrument Serif", Georgia, "Times New Roman", serif;
 }
 
+/* Réglage « Animations » (Réglages) : « jamais », ou « suivre Windows » quand Windows les coupe.
+   Par défaut (« toujours »), Anymus s'anime même si les effets d'animation de Windows sont coupés. */
+:root[data-animations="jamais"] *,
+:root[data-animations="jamais"] *::before,
+:root[data-animations="jamais"] *::after {
+  animation-duration: 1ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root[data-animations="systeme"] *,
+  :root[data-animations="systeme"] *::before,
+  :root[data-animations="systeme"] *::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;

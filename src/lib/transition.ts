@@ -2,6 +2,7 @@
 // Vers un horizon plus large (Jour → Semaine → Cap), l'ancienne vue recule et la nouvelle arrive
 // de plus près ; vers un horizon plus proche, l'inverse. Sans l'API, ou si Windows demande moins
 // d'animations, la vue change sans animation.
+import { moinsDAnimations } from "./mouvement";
 import { flushSync } from "react-dom";
 
 export type SensZoom = "large" | "proche";
@@ -12,8 +13,8 @@ interface DocumentAvecTransitions {
 
 export function changerAvecZoom(sens: SensZoom | null, maj: () => void) {
   const doc = document as unknown as DocumentAvecTransitions;
-  const moinsDAnimations = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!sens || moinsDAnimations || typeof doc.startViewTransition !== "function") {
+  const sansAnimation = moinsDAnimations();
+  if (!sens || sansAnimation || typeof doc.startViewTransition !== "function") {
     maj();
     return;
   }
@@ -31,8 +32,8 @@ export function changerAvecZoom(sens: SensZoom | null, maj: () => void) {
  */
 export function agrandirEnFocus(ligne: HTMLElement | null, maj: () => void) {
   const doc = document as unknown as DocumentAvecTransitions;
-  const moinsDAnimations = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!ligne || moinsDAnimations || typeof doc.startViewTransition !== "function") {
+  const sansAnimation = moinsDAnimations();
+  if (!ligne || sansAnimation || typeof doc.startViewTransition !== "function") {
     maj();
     return;
   }

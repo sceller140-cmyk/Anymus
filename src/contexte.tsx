@@ -1,5 +1,6 @@
 // Contexte global : paramètres enregistrés, textes de l'interface (français), couleur d'accent
 // et petits messages de confirmation ou d'erreur affichés en bas de l'écran.
+import { reglageAnimations } from "./lib/mouvement";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Accent, type Parametres } from "./lib/api";
 import fr, { type Textes } from "./i18n/fr";
@@ -86,6 +87,11 @@ export function FournisseurApp({ children }: { children: ReactNode }) {
     style.setProperty("--accent-clair", c.clair);
     style.setProperty("--accent-fonce", c.fonce);
   }, [parametres.accent]);
+
+  // Applique le réglage « Animations » (lu par le CSS et par src/lib/mouvement.ts).
+  useEffect(() => {
+    document.documentElement.dataset.animations = reglageAnimations(parametres.animations);
+  }, [parametres.animations]);
 
   const definirParametre = useCallback(
     async (cle: string, valeur: string) => {
