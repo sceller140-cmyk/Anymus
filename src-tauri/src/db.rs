@@ -398,6 +398,13 @@ pub fn ouvrir_au_demarrage(chemins: &Chemins) -> Result<(Connection, Option<Path
         None
     };
     migrer(&mut conn)?;
+    if !existait {
+        // Base neuve (V2.5, étape 11) : ni exemples ni rituels imposés, le premier lancement guidé
+        // demande le prénom, un premier cap et trois rituels. Les exemples restent proposés par un lien.
+        ecrire_parametre(&conn, "demo_injectee", "1")?;
+        ecrire_parametre(&conn, "habitudes_initiales_creees", "1")?;
+        ecrire_parametre(&conn, "accueil_guide", "a_faire")?;
+    }
     injecter_demo_si_premier_lancement(&conn)?;
     crate::habitudes::creer_initiales_si_absentes(&conn)?;
     Ok((conn, sauvegarde))
@@ -485,6 +492,16 @@ pub mod tests_outils {
 
     static COMPTEUR: AtomicUsize = AtomicUsize::new(0);
 
+    /// Ouvre la base comme au démarrage, puis, sur une base neuve, choisit « Explorer avec des
+    /// données d'exemple » (le comportement d'avant l'étape 11 : exemples et six rituels).
+    pub fn ouvrir_avec_exemples(chemins: &Chemins) -> Result<(Connection, Option<PathBuf>), String> {
+        let (mut conn, sauvegarde) = ouvrir_au_demarrage(chemins)?;
+        if crate::accueil::a_faire(&conn)? {
+            crate::accueil::avec_exemples(&mut conn)?;
+        }
+        Ok((conn, sauvegarde))
+    }
+
     /// Dossier temporaire unique pour un test.
     pub fn dossier_temp(nom: &str) -> PathBuf {
         let n = COMPTEUR.fetch_add(1, Ordering::SeqCst);
@@ -502,7 +519,7 @@ pub mod tests_outils {
 
 #[cfg(test)]
 mod tests {
-    use super::tests_outils::dossier_temp;
+    use super::tests_outils::{dossier_temp, ouvrir_avec_exemples};
     use super::*;
 
     fn compter(conn: &Connection, table: &str) -> i64 {
@@ -514,7 +531,15 @@ mod tests {
     fn premier_lancement_cree_schema_et_demo_sans_sauvegarde() {
         let d = dossier_temp("premier");
         let chemins = Chemins::depuis_dossier(&d);
+        // Base neuve (étape 11) : vide, le premier lancement guidé s'affiche.
         let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        assert!(sauvegarde.is_none());
+        assert_eq!(compter(&conn, "taches") + compter(&conn, "habitudes"), 0);
+        assert!(crate::accueil::a_faire(&conn).unwrap());
+        drop(conn);
+        std::fs::remove_dir_all(&d).unwrap();
+        // « Explorer avec des données d'exemple » : les exemples habituels.
+        let (conn, sauvegarde) = ouvrir_avec_exemples(&chemins).unwrap();
         assert!(sauvegarde.is_none());
         let v: i32 = conn.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
         assert_eq!(v, VERSION_SCHEMA);
@@ -527,7 +552,7 @@ mod tests {
         let d = dossier_temp("redemarrage");
         let chemins = Chemins::depuis_dossier(&d);
         {
-            let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+            let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
             conn.execute("DELETE FROM taches WHERE demo = 1", []).unwrap();
             conn.execute(
                 "INSERT INTO taches (titre, cree_le, modifie_le) VALUES ('Ma tâche', 'x', 'x')",
@@ -536,7 +561,7 @@ mod tests {
             .unwrap();
         }
         for _ in 0..3 {
-            let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+            let (conn, sauvegarde) = ouvrir_avec_exemples(&chemins).unwrap();
             assert!(sauvegarde.is_some());
             assert_eq!(compter(&conn, "taches"), 1);
             let titre: String = conn
@@ -550,9 +575,9 @@ mod tests {
     fn rotation_garde_sept_sauvegardes() {
         let d = dossier_temp("rotation");
         let chemins = Chemins::depuis_dossier(&d);
-        drop(ouvrir_au_demarrage(&chemins).unwrap());
+        drop(ouvrir_avec_exemples(&chemins).unwrap());
         for _ in 0..10 {
-            drop(ouvrir_au_demarrage(&chemins).unwrap());
+            drop(ouvrir_avec_exemples(&chemins).unwrap());
         }
         let liste = lister_sauvegardes(&chemins.sauvegardes);
         assert_eq!(liste.len(), SAUVEGARDES_GARDEES);
@@ -598,7 +623,7 @@ mod tests {
         };
         assert_eq!(avant.0.len(), 7);
 
-        let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, sauvegarde) = ouvrir_avec_exemples(&chemins).unwrap();
         // La sauvegarde est faite AVANT la migration : elle est encore en version 1.
         let copie = Connection::open(sauvegarde.unwrap()).unwrap();
         let v: i32 = copie.query_row("PRAGMA user_version", [], |r| r.get(0)).unwrap();
@@ -658,7 +683,7 @@ mod tests {
             .unwrap();
             (h, a, d)
         };
-        let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, sauvegarde) = ouvrir_avec_exemples(&chemins).unwrap();
         // Sauvegarde faite avant la migration (encore en schéma 3, priorités intactes).
         let copie = Connection::open(sauvegarde.unwrap()).unwrap();
         assert_eq!(copie.query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0)).unwrap(), 3);
@@ -690,7 +715,7 @@ mod tests {
         assert_eq!(compter(&conn, "journees"), 0);
         // Un redémarrage ne reconvertit rien.
         drop(conn);
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         assert_eq!(compter(&conn, "taches"), 10);
         assert_eq!(crate::modele::lister_taches(&conn).unwrap().len(), 10);
     }
@@ -716,6 +741,8 @@ mod tests {
         };
         let chemins = Chemins { base: chemin.clone(), sauvegardes: chemin.with_extension("sauvegardes") };
         let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        // Base qui a déjà des données : jamais de premier lancement guidé (étape 11).
+        assert!(!crate::accueil::a_faire(&conn).unwrap());
         let apres = compter_tout(&conn);
         println!("avant (tâches, événements, priorités, paramètres) = {avant:?}");
         println!("après                                              = {apres:?}");
@@ -780,7 +807,7 @@ mod tests {
         let d = dossier_temp("v4-vers-v5");
         let chemins = Chemins::depuis_dossier(&d);
         base_v4_avec_objectifs(&chemins, Some(("  Lancer mes applications  ", "0")));
-        let (conn, sauvegarde) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, sauvegarde) = ouvrir_avec_exemples(&chemins).unwrap();
         let copie = Connection::open(sauvegarde.unwrap()).unwrap();
         assert_eq!(copie.query_row("PRAGMA user_version", [], |r| r.get::<_, i32>(0)).unwrap(), 4);
 
@@ -812,7 +839,7 @@ mod tests {
         assert_eq!(compter(&conn, "habitudes WHERE nom = 'Lecture' AND cap_id IS NULL"), 1);
         // Un redémarrage ne recrée pas le cap.
         drop(conn);
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         assert_eq!(compter(&conn, "objectifs"), 7);
     }
 
@@ -822,13 +849,13 @@ mod tests {
         let d = dossier_temp("v4-vers-v5-demo");
         let chemins = Chemins::depuis_dossier(&d);
         base_v4_avec_objectifs(&chemins, Some(("Devenir développeur autonome", "1")));
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         assert_eq!(compter(&conn, "objectifs WHERE type = 'cap'"), 2);
         // Un cap porte déjà ce titre : pas de doublon.
         let d = dossier_temp("v4-vers-v5-doublon");
         let chemins = Chemins::depuis_dossier(&d);
         base_v4_avec_objectifs(&chemins, Some(("Devenir développeur", "0")));
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         assert_eq!(compter(&conn, "objectifs WHERE type = 'cap'"), 2);
     }
 
@@ -852,7 +879,7 @@ mod tests {
             )
             .unwrap();
         }
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         assert_eq!(compter(&conn, "taches WHERE statut = 'en_cours'"), 0);
         assert_eq!(compter(&conn, "taches WHERE titre = 'A' AND statut = 'a_faire' AND jour_planifie = '2026-12-28'"), 1);
         assert_eq!(compter(&conn, "taches WHERE statut = 'termine'"), 1);

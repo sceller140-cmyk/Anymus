@@ -1,6 +1,7 @@
 // Logo « Orbite » : un anneau or presque fermé, avec un point au bout.
 // Même dessin que l'icône de l'application (src-tauri/icons/source/anymus-icone.svg), sans le fond.
-export function LogoOrbite({ className }: { className?: string }) {
+// `dessin` : l'anneau se trace (écran de lancement, étape 11).
+export function LogoOrbite({ className, dessin }: { className?: string; dessin?: boolean }) {
   return (
     <svg className={className} viewBox="0 0 100 100" aria-hidden="true" focusable="false">
       <defs>
@@ -16,8 +17,10 @@ export function LogoOrbite({ className }: { className?: string }) {
         stroke="url(#orbite-or)"
         strokeWidth="9"
         strokeLinecap="round"
+        pathLength={dessin ? 1 : undefined}
+        className={dessin ? "orbite-trait" : undefined}
       />
-      <circle cx="82" cy="23" r="7" fill="var(--or-clair)" />
+      <circle cx="82" cy="23" r="7" fill="var(--or-clair)" className={dessin ? "orbite-point" : undefined} />
     </svg>
   );
 }

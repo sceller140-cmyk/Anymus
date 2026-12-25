@@ -355,7 +355,7 @@ pub fn creer_initiales_si_absentes(conn: &Connection) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{Chemins, ouvrir_au_demarrage, tests_outils::dossier_temp};
+    use crate::db::{Chemins, tests_outils::ouvrir_avec_exemples, tests_outils::dossier_temp};
 
     fn n(j: &str) -> i64 {
         vers_num(j).unwrap()
@@ -428,20 +428,20 @@ mod tests {
     fn six_habitudes_initiales_une_seule_fois() {
         let d = dossier_temp("habitudes");
         let chemins = Chemins::depuis_dossier(&d);
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         let l = toutes_les_habitudes(&conn).unwrap();
         assert_eq!(l.len(), 6);
         assert_eq!(l[0].nom, "Lecture");
         supprimer_habitude(&conn, l[0].id).unwrap();
         drop(conn);
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         assert_eq!(toutes_les_habitudes(&conn).unwrap().len(), 5, "pas de recréation");
     }
 
     #[test]
     fn crud_et_cocher() {
         let d = dossier_temp("cocher");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let mut s = SaisieHabitude { nom: "Méditation".into(), objectif: "10 min".into(), jours_par_semaine: 8, cap_id: None };
         assert_eq!(creer_habitude(&conn, &s).unwrap_err(), "frequence_invalide");
         s.jours_par_semaine = 7;

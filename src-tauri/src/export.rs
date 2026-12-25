@@ -432,7 +432,7 @@ pub fn importer(conn: &mut Connection, s: &Sauvegarde) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::db::{Chemins, ouvrir_au_demarrage, tests_outils::dossier_temp};
+    use crate::db::{Chemins, tests_outils::ouvrir_avec_exemples, tests_outils::dossier_temp};
     use crate::habitudes::cocher;
     use crate::modele::{SaisieTache, creer_tache, definir_parametre, definir_priorite};
     use crate::objectifs::{ajouter_etape, creer_objectif};
@@ -456,7 +456,7 @@ mod tests {
     #[test]
     fn export_puis_import_restitue_les_memes_donnees() {
         let d = dossier_temp("export");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d.join("a"))).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d.join("a"))).unwrap();
         creer_tache(
             &conn,
             &SaisieTache {
@@ -527,7 +527,7 @@ mod tests {
         let original = exporter(&conn).unwrap();
 
         // Import dans une autre base (nouvelle installation).
-        let (mut autre, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d.join("b"))).unwrap();
+        let (mut autre, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d.join("b"))).unwrap();
         let s = lire_sauvegarde(&fichier).unwrap();
         let r = resumer(&s);
         assert_eq!((r.taches, r.objectifs, r.habitudes, r.validations), (8, 2, 6, 3));
@@ -555,7 +555,7 @@ mod tests {
     #[test]
     fn un_export_a_quatre_niveaux_s_importe_en_caps_et_jalons() {
         let d = dossier_temp("export-niveaux");
-        let (mut conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (mut conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let mut json = serde_json::to_value(exporter(&conn).unwrap()).unwrap();
         json["schema"] = 4.into();
         let o = |id: i64, parent: Option<i64>, niveau: &str, titre: &str| {
@@ -602,7 +602,7 @@ mod tests {
     #[test]
     fn un_export_de_la_v2_s_importe_et_convertit_ses_priorites() {
         let d = dossier_temp("export-v2");
-        let (mut conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (mut conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let jour = |n: i32| -> String {
             conn.query_row(&format!("SELECT date('now','+1 hour','{n:+} days')"), [], |r| r.get(0)).unwrap()
         };
@@ -636,7 +636,7 @@ mod tests {
     #[test]
     fn un_export_de_la_v1_s_importe_encore() {
         let d = dossier_temp("export-v1");
-        let (mut conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (mut conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let mut json = serde_json::to_value(exporter(&conn).unwrap()).unwrap();
         // Simule un fichier produit par la V1 : schéma 1, sans les nouvelles données.
         json["schema"] = 1.into();
@@ -665,7 +665,7 @@ mod tests {
     #[test]
     fn liens_incoherents_refuses() {
         let d = dossier_temp("liens");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let lt = creer_objectif(&conn, &objectif("Cap", None)).unwrap();
         creer_objectif(&conn, &objectif("Jalon", Some(lt.id))).unwrap();
         let base = exporter(&conn).unwrap();
@@ -688,7 +688,7 @@ mod tests {
     #[test]
     fn fichier_invalide_refuse_sans_rien_modifier() {
         let d = dossier_temp("invalide");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let f = d.join("x.json");
         std::fs::write(&f, "{ pas du json").unwrap();
         assert!(lire_sauvegarde(&f).unwrap_err().starts_with("json_invalide"));

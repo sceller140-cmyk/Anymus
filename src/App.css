@@ -106,7 +106,17 @@ textarea {
 .app {
   display: grid;
   grid-template-columns: 72px 1fr;
+  grid-template-rows: 32px minmax(0, 1fr);
   height: 100vh;
+}
+
+.app > .rail {
+  grid-row: 1 / 3;
+}
+
+.app > .contenu {
+  grid-column: 2;
+  grid-row: 2;
 }
 
 .contenu {
@@ -3675,4 +3685,268 @@ select:hover {
   font-size: 12.5px;
   color: var(--texte-pale);
   animation: fondu 210ms var(--courbe-standard);
+}
+
+/* ---------- Finitions Windows (V2.5, étape 11) ---------- */
+
+/* Mica sombre sous Windows 11 : le fond laisse passer l'effet, assombri et neutre (pas de reflet
+   coloré). Sans Mica (Windows 10), le fond reste opaque. */
+:root[data-mica] {
+  background-color: var(--fond-mica);
+}
+
+/* Barre de titre intégrée : zone de glissement et boutons de fenêtre. */
+.barre-titre {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-items: stretch;
+  height: 32px;
+  user-select: none;
+}
+
+.barre-titre-boutons {
+  display: flex;
+}
+
+.bouton-fenetre {
+  width: 46px;
+  display: grid;
+  place-items: center;
+  color: var(--texte-doux);
+  background: transparent;
+  border: 0;
+  transition: background var(--d-survol), color var(--d-survol);
+}
+
+.bouton-fenetre svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+}
+
+.bouton-fenetre:hover {
+  background: var(--surface-2);
+  color: var(--texte);
+}
+
+.bouton-fenetre.fermer:hover {
+  background: var(--fermer-survol);
+  color: var(--texte);
+}
+
+.rail-logo {
+  -webkit-app-region: no-drag;
+}
+
+/* Écran de lancement : l'anneau se trace en 600 ms, puis s'efface. */
+.lancement {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--fond);
+  pointer-events: none;
+  animation: lancement-sortie 250ms var(--courbe-standard) 650ms forwards;
+}
+
+.lancement-logo {
+  width: 72px;
+  height: 72px;
+}
+
+.orbite-trait {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: orbite-trace 600ms var(--courbe-standard) forwards;
+}
+
+.orbite-point {
+  opacity: 0;
+  animation: fondu-entree 150ms var(--courbe-standard) 480ms forwards;
+}
+
+@keyframes orbite-trace {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fondu-entree {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lancement-sortie {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Premier lancement guidé */
+.guide {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  background: var(--fond);
+}
+
+.guide-carte {
+  width: min(520px, 90vw);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 32px 36px 26px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon);
+  background: var(--surface);
+  animation: apparition 300ms var(--courbe-standard);
+}
+
+.guide-logo {
+  width: 40px;
+  height: 40px;
+}
+
+.guide-etape {
+  margin-top: 6px;
+}
+
+.guide h1 {
+  font-family: var(--police-titre);
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1.1;
+}
+
+.guide-question {
+  margin-top: 8px;
+  color: var(--texte);
+}
+
+.guide input {
+  width: 100%;
+}
+
+.guide-puces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.guide-puce {
+  padding: 6px 14px;
+  border: 1px solid var(--bordure);
+  border-radius: var(--rayon-bouton);
+  background: var(--surface-2);
+  color: var(--texte-doux);
+  transition: background var(--d-survol), color var(--d-survol), border-color var(--d-survol);
+}
+
+.guide-puce:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--texte);
+}
+
+.guide-puce.choisie {
+  background: var(--accent-doux);
+  border-color: var(--accent);
+  color: var(--texte);
+}
+
+.guide-puce:disabled {
+  opacity: 0.45;
+}
+
+.guide-autre {
+  display: flex;
+  gap: 8px;
+}
+
+.guide-pied {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 14px;
+}
+
+.guide-exemples {
+  background: transparent;
+  border: 0;
+  color: var(--texte-pale);
+  font-size: 12.5px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color var(--d-survol);
+}
+
+.guide-exemples:hover {
+  color: var(--texte-doux);
+}
+
+/* Réglages Windows */
+.interrupteur {
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--bordure);
+  border-radius: 11px;
+  background: var(--surface-2);
+  transition: background var(--d-clic) var(--courbe-standard), border-color var(--d-clic);
+}
+
+.interrupteur:hover {
+  background: var(--surface-3);
+}
+
+.interrupteur-bille {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--texte-doux);
+  transition: transform var(--d-clic) var(--courbe-standard), background var(--d-clic);
+}
+
+.interrupteur.actif {
+  background: var(--degrade-accent);
+  border-color: transparent;
+}
+
+.interrupteur.actif .interrupteur-bille {
+  transform: translateX(16px);
+  background: var(--fond);
+}
+
+.bouton.raccourci {
+  min-width: 190px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.bouton.raccourci.ecoute {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.reglage-groupe {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.reglage input.champ-heure {
+  width: 110px;
 }

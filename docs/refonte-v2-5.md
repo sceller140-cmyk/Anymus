@@ -56,7 +56,7 @@ soit l'accent choisi.
 | 8 | Vues Semaine et Cap : sept colonnes, bac « À planifier », glisser-déposer, Alt + flèches, bouton Mois ; cartes des caps, bloc Rituels, détail d'un cap ; migration 6 (plus de statut « en cours ») ; anciennes pages retirées | fait |
 | 9 | Focus en calque (ex-V3) : calque noir avec anneau or, 25/5, 50/10 ou personnalisé, pause, interruptions déclarées (touche I), pastille réduite (Échap), écran de fin ; lancement au survol d'une tâche, par Ctrl K et par le rail ; temps de focus sur la tâche, le Jour et le cap ; migration 7 | fait |
 | 10 | Bilan et revue de la semaine (remplace la V5) : vue Bilan (touche 4) à la place de Statistiques dans le rail, quatre chiffres et leur écart, focus par jour, observations et suggestions, revue en trois écrans, « les trois de la semaine » en tête de la Semaine ; migration 8 | fait |
-| 11 | Finitions Windows et premier lancement | à faire |
+| 11 | Finitions Windows et premier lancement : Mica sombre, barre de titre intégrée, icône dans la zone de notification, raccourci global Ctrl + Maj + Espace, démarrage avec Windows (coupé par défaut), notifications, premier lancement guidé sur base neuve, CSP stricte, installateur NSIS ; pas de migration | fait |
 
 Chaque étape : un commit, `npm run build` et `cargo test` passent, les données V1/V2 et
 l'export/import restent valides. Toute modification de la base passe par le prochain numéro libre de
@@ -317,3 +317,38 @@ reste compté (comme pour un glisser-déposer annulé dans la Semaine).
 - Survols ajoutés : sélecteur Semaine / Mois, listes déroulantes, cartes de tâche et d'événement de
   la Semaine, pastilles d'événement du Mois, lignes de tâche du Jour, « Terminées sans jour » et
   « Caps repliés », noms des rituels, case cochée. Relevé fait automatiquement sur chaque vue.
+
+## Étape 11 : finitions Windows, premier lancement guidé, installateur (25/12)
+
+- Fenêtre sans cadre Windows (`decorations: false`, `transparent: true`). Barre de titre intégrée
+  (`src/composants/BarreTitre.tsx`) : zone de glissement (double-clic pour agrandir, accrochage
+  Windows conservé), boutons Réduire, Agrandir / Restaurer, Fermer. Mica sombre sous Windows 11
+  (numéro de build ≥ 22000, `src-tauri/src/bureau.rs`) ; le fond de l'interface devient alors
+  `--fond-mica`. Sous Windows 10, fond opaque #0A0A0C.
+- Zone de notification : clic gauche = ouvrir ; menu Ouvrir, Capturer, Focus 25 min, Quitter.
+  Réglage « Fermer la fenêtre la range près de l'horloge » (coupé par défaut).
+- Raccourci global (Ctrl + Maj + Espace par défaut), modifiable dans Paramètres > Windows : il
+  montre Anymus et ouvre la capture depuis n'importe quelle application. Le nouveau raccourci est
+  enregistré avant de libérer l'ancien ; s'il est pris par une autre application, l'ancien reste.
+- Démarrage avec Windows : extension autostart, coupé par défaut.
+- Notifications (`src-tauri/src/rappels.rs`, vérification toutes les 20 s) : fin d'une session de
+  Focus (activée par défaut), rappel du rituel du matin à l'heure choisie (coupé par défaut, rien si
+  le rituel est déjà fait), 10 minutes avant un événement (coupé par défaut). Chaque notification se
+  coupe dans Paramètres > Notifications ; bouton « Envoyer une notification d'essai » qui demande
+  l'autorisation si besoin.
+- Premier lancement guidé (`src/composants/PremierLancement.tsx`, `src-tauri/src/accueil.rs`),
+  seulement sur une base neuve : prénom, premier cap, trois rituels (suggestions ou écrits).
+  Il remplace les six rituels imposés et les données d'exemple ; le lien « Explorer avec des données
+  d'exemple » les garde (marquées, supprimables). Une base qui a déjà des données ne le voit jamais
+  (vérifié sur la copie de la vraie base).
+- Écran de lancement : l'anneau du logo se trace en 600 ms puis s'efface.
+- CSP stricte : aucune ressource extérieure (`default-src 'self'`), polices locales.
+- Installateur NSIS en français, installation pour l'utilisateur courant (sans droits
+  administrateur). Les données restent dans `%APPDATA%\com.anymus.app`, hors du dossier installé.
+- Version de développement seulement : la variable `ANYMUS_DOSSIER_DONNEES` pointe vers une base
+  d'essai (sert à tester le premier lancement sans toucher à la vraie base).
+- Nouvelles dépendances : fonctionnalité `tray-icon` de Tauri, `tauri-plugin-notification`,
+  `tauri-plugin-autostart`, `tauri-plugin-global-shortcut`.
+
+La refonte V2.5 est terminée.
+

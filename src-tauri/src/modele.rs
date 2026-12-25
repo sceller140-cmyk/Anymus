@@ -12,12 +12,41 @@ pub const PRIORITES: [&str; 4] = ["basse", "normale", "elevee", "urgente"];
 pub const STATUTS: [&str; 3] = ["a_faire", "en_cours", "termine"];
 
 /// Paramètres modifiables depuis l'interface.
-pub const PARAMETRES_PUBLICS: [&str; 5] = ["accent", "langue", "prenom", "objectif_long_terme", "animations"];
+pub const PARAMETRES_PUBLICS: [&str; 11] = [
+    "accent",
+    "langue",
+    "prenom",
+    "objectif_long_terme",
+    "animations",
+    // V2.5, étape 11 : notifications, zone de notification, raccourci global.
+    "notif_focus",
+    "notif_matin",
+    "heure_matin",
+    "notif_evenements",
+    "fermer_dans_zone",
+    "raccourci_capture",
+];
+/// Valeurs par défaut des réglages de l'étape 11 (quand rien n'est enregistré).
+pub const REGLAGES_PAR_DEFAUT: [(&str, &str); 6] = [
+    ("notif_focus", "1"),
+    ("notif_matin", "0"),
+    ("heure_matin", "08:00"),
+    ("notif_evenements", "0"),
+    ("fermer_dans_zone", "0"),
+    ("raccourci_capture", "Ctrl+Shift+Space"),
+];
+
+/// Un réglage, ou sa valeur par défaut.
+pub fn reglage(conn: &Connection, cle: &str) -> String {
+    lire_parametre(conn, cle)
+        .or_else(|| REGLAGES_PAR_DEFAUT.iter().find(|(c, _)| *c == cle).map(|(_, v)| v.to_string()))
+        .unwrap_or_default()
+}
 /// Animations de l'interface : toujours, en suivant le réglage de Windows, ou jamais.
 pub const ANIMATIONS: [&str; 3] = ["toujours", "systeme", "jamais"];
 /// Paramètres internes, conservés dans les sauvegardes JSON.
-pub const PARAMETRES_INTERNES: [&str; 3] =
-    ["demo_injectee", "objectif_long_terme_demo", "habitudes_initiales_creees"];
+pub const PARAMETRES_INTERNES: [&str; 4] =
+    ["demo_injectee", "objectif_long_terme_demo", "habitudes_initiales_creees", "accueil_guide"];
 
 const LONGUEUR_TITRE_MAX: usize = 200;
 const LONGUEUR_TEXTE_MAX: usize = 5000;
@@ -698,6 +727,11 @@ pub fn valider_parametre(cle: &str, valeur: &str) -> Result<(), String> {
         "langue" if !LANGUES.contains(&valeur) => Err("valeur_invalide".into()),
         "animations" if !ANIMATIONS.contains(&valeur) => Err("valeur_invalide".into()),
         "prenom" if valeur.chars().count() > 60 => Err("titre_trop_long".into()),
+        "notif_focus" | "notif_matin" | "notif_evenements" | "fermer_dans_zone" if valeur != "0" && valeur != "1" => {
+            Err("valeur_invalide".into())
+        }
+        "heure_matin" if !heure_valide(valeur) => Err("heure_invalide".into()),
+        "raccourci_capture" if valeur.is_empty() || valeur.chars().count() > 60 => Err("raccourci_invalide".into()),
         "objectif_long_terme" if valeur.chars().count() > 500 => Err("texte_trop_long".into()),
         c if PARAMETRES_PUBLICS.contains(&c) => Ok(()),
         _ => Err("parametre_inconnu".into()),
@@ -761,7 +795,7 @@ pub fn effacer_demo(conn: &mut Connection) -> Result<(), String> {
 #[cfg(test)]
 pub mod tests {
     use super::*;
-    use crate::db::{Chemins, ouvrir_au_demarrage, tests_outils::dossier_temp};
+    use crate::db::{Chemins, tests_outils::ouvrir_avec_exemples, tests_outils::dossier_temp};
 
     pub fn saisie(titre: &str, statut: &str) -> SaisieTache {
         SaisieTache {
@@ -783,7 +817,7 @@ pub mod tests {
     #[test]
     fn planifier_et_les_trois_du_jour() {
         let d = dossier_temp("planifier");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let a = creer_tache(&conn, &saisie("A", "a_faire")).unwrap();
         let b = creer_tache(&conn, &saisie("B", "a_faire")).unwrap();
         assert_eq!(planifier_tache(&conn, a.id, None, Some(1)).unwrap_err(), "rang_sans_jour");
@@ -827,7 +861,7 @@ pub mod tests {
     #[test]
     fn cycle_de_vie_d_une_tache() {
         let d = dossier_temp("tache");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         assert_eq!(creer_tache(&conn, &saisie("  ", "a_faire")).unwrap_err(), "titre_vide");
         let t = creer_tache(&conn, &saisie("Écrire", "a_faire")).unwrap();
         assert!(!t.demo && t.termine_le.is_none());
@@ -848,7 +882,7 @@ pub mod tests {
     #[test]
     fn evenements_valides_et_invalides() {
         let d = dossier_temp("evenement");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let mut s = SaisieEvenement {
             titre: "Réunion".into(),
             description: String::new(),
@@ -868,7 +902,7 @@ pub mod tests {
     #[test]
     fn priorites_et_parametres() {
         let d = dossier_temp("prio");
-        let (conn, _) = ouvrir_au_demarrage(&Chemins::depuis_dossier(&d)).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&Chemins::depuis_dossier(&d)).unwrap();
         let p = Priorite { date: "2026-12-16".into(), rang: 2, texte: "Sport".into(), faite: true };
         definir_priorite(&conn, &p).unwrap();
         let l = lister_priorites(&conn, "2026-12-16").unwrap();
@@ -894,13 +928,13 @@ pub mod tests {
     fn effacer_demo_ne_touche_pas_aux_donnees_utilisateur() {
         let d = dossier_temp("demo");
         let chemins = Chemins::depuis_dossier(&d);
-        let (mut conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (mut conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         creer_tache(&conn, &saisie("À moi", "a_faire")).unwrap();
         let r = compter_demo(&conn).unwrap();
         assert_eq!((r.taches, r.evenements, r.objectif), (6, 4, true));
         effacer_demo(&mut conn).unwrap();
         drop(conn);
-        let (conn, _) = ouvrir_au_demarrage(&chemins).unwrap();
+        let (conn, _) = ouvrir_avec_exemples(&chemins).unwrap();
         let r = compter_demo(&conn).unwrap();
         assert_eq!((r.taches, r.evenements, r.objectif), (0, 0, false));
         assert_eq!(lister_taches(&conn).unwrap().len(), 1);

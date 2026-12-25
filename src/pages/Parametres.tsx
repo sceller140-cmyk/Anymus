@@ -1,4 +1,5 @@
-// Paramètres : prénom, couleur d'accent, données d'exemple, export / import JSON, sauvegardes.
+// Paramètres : prénom, couleur d'accent, Windows (raccourci global, fermeture dans la zone de
+// notification, démarrage, notifications), données d'exemple, export / import JSON, sauvegardes.
 import { useCallback, useEffect, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { COULEURS_ACCENT, accentValide, useApp } from "../contexte";
@@ -7,6 +8,16 @@ import { ACCENTS, api, type InfosApp, type ResumeDemo, type ResumeImport } from 
 import { formaterInstant, horodatageFichier } from "../lib/dates";
 import { Confirmation } from "../composants/Modale";
 import { useDonnees } from "../magasin";
+import { RACCOURCI_PAR_DEFAUT, afficherRaccourci, lireFrappe } from "../lib/raccourci";
+
+/** Interrupteur Activé / Désactivé. */
+function Interrupteur({ actif, libelle, onChange }: { actif: boolean; libelle: string; onChange: (v: boolean) => void }) {
+  return (
+    <button type="button" role="switch" aria-checked={actif} aria-label={libelle} className={`interrupteur${actif ? " actif" : ""}`} onClick={() => onChange(!actif)}>
+      <span className="interrupteur-bille" />
+    </button>
+  );
+}
 
 export function Parametres() {
   const { t, parametres, definirParametre, rechargerParametres, messageErreur, notifier } = useApp();
@@ -16,6 +27,49 @@ export function Parametres() {
   const [prenom, setPrenom] = useState(parametres.prenom ?? "");
   const [confirmerDemo, setConfirmerDemo] = useState(false);
   const [importEnAttente, setImportEnAttente] = useState<{ chemin: string; resume: ResumeImport } | null>(null);
+  const [demarrage, setDemarrage] = useState<boolean | null>(null);
+  const [raccourciActif, setRaccourciActif] = useState(true);
+  const [ecoute, setEcoute] = useState(false);
+  const [heureMatin, setHeureMatin] = useState(parametres.heure_matin ?? "08:00");
+
+  useEffect(() => {
+    api.demarrageLire().then(setDemarrage).catch(() => setDemarrage(null));
+    api.fenetreInfos().then((i) => setRaccourciActif(i.raccourci_actif)).catch(() => {});
+  }, []);
+  useEffect(() => setHeureMatin(parametres.heure_matin ?? "08:00"), [parametres.heure_matin]);
+
+  const raccourci = parametres.raccourci_capture ?? RACCOURCI_PAR_DEFAUT;
+  const reglage = (cle: string, defaut: string) => (parametres[cle] ?? defaut) === "1";
+
+  async function changerRaccourci(valeur: string) {
+    setEcoute(false);
+    try {
+      await api.raccourciDefinir(valeur);
+      setRaccourciActif(true);
+      await rechargerParametres();
+      notifier(t.parametres.raccourciEnregistre);
+    } catch (e) {
+      notifier(messageErreur(e), "erreur");
+    }
+  }
+
+  async function changerDemarrage(actif: boolean) {
+    try {
+      await api.demarrageDefinir(actif);
+      setDemarrage(await api.demarrageLire());
+    } catch (e) {
+      notifier(messageErreur(e), "erreur");
+    }
+  }
+
+  async function essaiNotification() {
+    try {
+      await api.notificationEssai();
+      notifier(t.parametres.notifEssaiFaite);
+    } catch (e) {
+      notifier(messageErreur(e), "erreur");
+    }
+  }
 
   const charger = useCallback(async () => {
     try {
@@ -152,6 +206,77 @@ export function Parametres() {
             </div>
             <p className="texte-doux petit">{p.animationsAide[animations]}</p>
           </div>
+        </div>
+      </section>
+
+      <section className="carte">
+        <h2>{p.bureau}</h2>
+        <div className="reglage">
+          <div>
+            <span className="reglage-libelle">{p.raccourci}</span>
+            <p className="texte-doux petit">{raccourciActif ? p.raccourciAide : p.raccourciInactif}</p>
+          </div>
+          <button
+            className={`bouton raccourci${ecoute ? " ecoute" : ""}`}
+            onClick={() => setEcoute(true)}
+            onBlur={() => setEcoute(false)}
+            onKeyDown={(e) => {
+              if (!ecoute) return;
+              e.preventDefault();
+              e.stopPropagation();
+              if (e.key === "Escape") return setEcoute(false);
+              const r = lireFrappe(e);
+              if (r) changerRaccourci(r);
+            }}
+          >
+            {ecoute ? p.raccourciEcoute : afficherRaccourci(raccourci)}
+          </button>
+        </div>
+        <div className="reglage">
+          <div>
+            <span className="reglage-libelle">{p.fermerZone}</span>
+            <p className="texte-doux petit">{p.fermerZoneAide}</p>
+          </div>
+          <Interrupteur actif={reglage("fermer_dans_zone", "0")} libelle={p.fermerZone} onChange={(v) => definirParametre("fermer_dans_zone", v ? "1" : "0")} />
+        </div>
+        {demarrage !== null && (
+          <div className="reglage">
+            <span className="reglage-libelle">{p.demarrage}</span>
+            <Interrupteur actif={demarrage} libelle={p.demarrage} onChange={changerDemarrage} />
+          </div>
+        )}
+      </section>
+
+      <section className="carte">
+        <h2>{p.notifications}</h2>
+        <div className="reglage">
+          <span className="reglage-libelle">{p.notifFocus}</span>
+          <Interrupteur actif={reglage("notif_focus", "1")} libelle={p.notifFocus} onChange={(v) => definirParametre("notif_focus", v ? "1" : "0")} />
+        </div>
+        <div className="reglage">
+          <span className="reglage-libelle">{p.notifMatin}</span>
+          <div className="reglage-groupe">
+            {reglage("notif_matin", "0") && (
+              <input
+                type="time"
+                className="champ-heure"
+                aria-label={p.notifMatinHeure}
+                value={heureMatin}
+                onChange={(e) => setHeureMatin(e.target.value)}
+                onBlur={() => heureMatin && heureMatin !== parametres.heure_matin && definirParametre("heure_matin", heureMatin)}
+              />
+            )}
+            <Interrupteur actif={reglage("notif_matin", "0")} libelle={p.notifMatin} onChange={(v) => definirParametre("notif_matin", v ? "1" : "0")} />
+          </div>
+        </div>
+        <div className="reglage">
+          <span className="reglage-libelle">{p.notifEvenements}</span>
+          <Interrupteur actif={reglage("notif_evenements", "0")} libelle={p.notifEvenements} onChange={(v) => definirParametre("notif_evenements", v ? "1" : "0")} />
+        </div>
+        <div className="actions-ligne gauche">
+          <button className="bouton" onClick={essaiNotification}>
+            {p.notifEssai}
+          </button>
         </div>
       </section>
 

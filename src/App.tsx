@@ -20,6 +20,12 @@ import { Cap } from "./pages/Cap";
 import { Bilan } from "./pages/Bilan";
 import { Parametres } from "./pages/Parametres";
 import { BientotDisponible } from "./pages/BientotDisponible";
+import { BarreTitre } from "./composants/BarreTitre";
+import { PremierLancement } from "./composants/PremierLancement";
+import { LogoOrbite } from "./composants/LogoOrbite";
+import { useFocus } from "./focus";
+import { api } from "./lib/api";
+import { listen } from "@tauri-apps/api/event";
 
 interface Etat {
   vue: Vue;
@@ -32,9 +38,39 @@ function dansUnChamp(cible: EventTarget | null): boolean {
   return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName);
 }
 
+/** Écran de lancement : l'anneau du logo se trace en 600 ms, puis la vue apparaît. */
+function Lancement() {
+  const [fini, setFini] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setFini(true), 900);
+    return () => window.clearTimeout(id);
+  }, []);
+  if (fini) return null;
+  return (
+    <div className="lancement" aria-hidden="true">
+      <LogoOrbite className="lancement-logo" dessin />
+    </div>
+  );
+}
+
 function Coquille() {
-  const { pret, notifications } = useApp();
-  const { charge } = useDonnees();
+  const { pret, notifications, rechargerParametres } = useApp();
+  const { charge, recharger } = useDonnees();
+  const focus = useFocus();
+  const refFocus = useRef(focus);
+  refFocus.current = focus;
+  // Premier lancement guidé : seulement sur une base neuve (la partie Rust le décide).
+  const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    api.accueilEtat().then(setGuide).catch(() => {});
+    // Mica sous Windows 11 : le fond de l'interface devient translucide (sinon il reste opaque).
+    api
+      .fenetreInfos()
+      .then((i) => {
+        if (i.mica) document.documentElement.dataset.mica = "1";
+      })
+      .catch(() => {});
+  }, []);
   const [etat, setEtat] = useState<Etat>({ vue: "jour" });
   const contenu = useRef<HTMLElement>(null);
   const vueActuelle = useRef(etat.vue);
@@ -52,6 +88,26 @@ function Coquille() {
   const naviguer = useCallback((v: Vue) => aller({ vue: v }), [aller]);
   // Capture Ctrl K : fermée (null), ou ouverte avec éventuellement un jour déjà choisi.
   const [capture, setCapture] = useState<{ jour?: string } | null>(null);
+
+  // Zone de notification et raccourci global : « Capturer » et « Focus 25 min ».
+  useEffect(() => {
+    const fins: (() => void)[] = [];
+    let vivant = true;
+    const garder = (p: Promise<() => void>) =>
+      p.then((f) => (vivant ? fins.push(f) : f())).catch(() => {});
+    garder(listen("anymus://capture", () => setCapture((o) => o ?? {})));
+    garder(
+      listen<number>("anymus://focus", (e) => {
+        const f = refFocus.current;
+        if (f.session) f.ouvrir();
+        else f.demarrer(null, e.payload || 25, 5);
+      }),
+    );
+    return () => {
+      vivant = false;
+      fins.forEach((f) => f());
+    };
+  }, []);
 
   // Ctrl K : capture rapide (pas par-dessus une fenêtre déjà ouverte).
   useEffect(() => {
@@ -104,6 +160,17 @@ function Coquille() {
 
   return (
     <div className="app">
+      <Lancement />
+      <BarreTitre />
+      {guide && (
+        <PremierLancement
+          onFini={() => {
+            setGuide(false);
+            rechargerParametres();
+            recharger();
+          }}
+        />
+      )}
       <Rail vue={etat.vue} onChoisir={(v) => aller({ vue: v })} onCapture={() => setCapture({})} />
       <main className="contenu" ref={contenu}>
         {vue}

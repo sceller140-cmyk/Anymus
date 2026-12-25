@@ -297,6 +297,16 @@ export const api = {
   parametres: () => invoke<Parametres>("parametres_lire"),
   definirParametre: (cle: string, valeur: string) => invoke<void>("parametre_definir", { cle, valeur }),
 
+  // Bureau Windows, notifications, premier lancement (étape 11)
+  fenetreInfos: () => invoke<{ mica: boolean; raccourci_actif: boolean }>("fenetre_infos"),
+  raccourciDefinir: (valeur: string) => invoke<void>("raccourci_definir", { valeur }),
+  demarrageLire: () => invoke<boolean>("demarrage_lire"),
+  demarrageDefinir: (actif: boolean) => invoke<void>("demarrage_definir", { actif }),
+  notificationEssai: () => invoke<void>("notification_essai"),
+  accueilEtat: () => invoke<boolean>("accueil_etat"),
+  accueilTerminer: (prenom: string, cap: string, rituels: string[]) => invoke<void>("accueil_terminer", { prenom, cap, rituels }),
+  accueilExemples: () => invoke<void>("accueil_exemples"),
+
   demoCompter: () => invoke<ResumeDemo>("demo_compter"),
   demoEffacer: () => invoke<void>("demo_effacer"),
 

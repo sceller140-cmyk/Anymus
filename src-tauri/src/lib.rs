@@ -1,7 +1,9 @@
 //! Partie native d'Anymus : ouvre la base SQLite au démarrage et expose
 //! des commandes que l'interface (React) appelle avec `invoke`.
 
+mod accueil;
 mod bilan;
+mod bureau;
 mod db;
 mod export;
 mod focus;
@@ -10,6 +12,7 @@ mod jours;
 mod journees;
 mod modele;
 mod objectifs;
+mod rappels;
 
 use db::Chemins;
 use focus::{SessionFocus, TotauxFocus};
@@ -22,7 +25,9 @@ use serde::Serialize;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State, WindowEvent};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_notification::NotificationExt;
 
 /// Windows : la barre des tâches affiche la « grande » icône de la fenêtre. Tauri ne pose que la
 /// petite ; sans la grande, Windows reprend l'icône du programme gardée dans son cache, qui peut
@@ -335,25 +340,142 @@ fn import_appliquer(etat: State<Etat>, chemin: String) -> Res<()> {
     })
 }
 
+// ----- Bureau Windows, notifications, premier lancement (étape 11) -----
+
+#[derive(Serialize)]
+struct InfosFenetre {
+    mica: bool,
+    raccourci_actif: bool,
+}
+
+#[tauri::command]
+fn fenetre_infos(bureau: State<bureau::Bureau>) -> InfosFenetre {
+    InfosFenetre {
+        mica: bureau.mica,
+        raccourci_actif: bureau.raccourci.lock().map(|r| r.is_some()).unwrap_or(false),
+    }
+}
+
+/// Change le raccourci global : enregistré auprès de Windows d'abord, gardé ensuite.
+#[tauri::command]
+fn raccourci_definir(app: AppHandle, etat: State<Etat>, valeur: String) -> Res<()> {
+    let valeur = valeur.trim().to_string();
+    modele::valider_parametre("raccourci_capture", &valeur)?;
+    bureau::enregistrer_raccourci(&app, &valeur)?;
+    avec(&etat, |c| modele::definir_parametre(c, "raccourci_capture", &valeur))
+}
+
+/// Lancement au démarrage de Windows (désactivé par défaut ; l'état est gardé par Windows).
+#[tauri::command]
+fn demarrage_lire(app: AppHandle) -> Res<bool> {
+    app.autolaunch().is_enabled().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn demarrage_definir(app: AppHandle, actif: bool) -> Res<()> {
+    let a = app.autolaunch();
+    if actif { a.enable() } else { a.disable() }.map_err(|e| e.to_string())
+}
+
+/// Demande la permission d'afficher des notifications (Windows l'accorde d'office) et envoie un essai.
+#[tauri::command]
+fn notification_essai(app: AppHandle) -> Res<()> {
+    let n = app.notification();
+    if n.permission_state().map_err(|e| e.to_string())? != tauri_plugin_notification::PermissionState::Granted {
+        n.request_permission().map_err(|e| e.to_string())?;
+    }
+    n.builder()
+        .title("Anymus")
+        .body("Les notifications fonctionnent.")
+        .show()
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn accueil_etat(etat: State<Etat>) -> Res<bool> {
+    avec(&etat, |c| accueil::a_faire(c))
+}
+
+#[tauri::command]
+fn accueil_terminer(etat: State<Etat>, prenom: String, cap: String, rituels: Vec<String>) -> Res<()> {
+    avec(&etat, |c| accueil::terminer(c, &prenom, &cap, &rituels))
+}
+
+#[tauri::command]
+fn accueil_exemples(etat: State<Etat>) -> Res<()> {
+    avec(&etat, |c| accueil::avec_exemples(c))
+}
+
+/// Veilleur des notifications : toutes les 20 secondes, envoie ce qui est dû (rappels.rs).
+fn lancer_veilleur(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut deja = rappels::Deja::default();
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(20));
+            let dus = {
+                let etat = app.state::<Etat>();
+                match etat.conn.lock() {
+                    Ok(c) => rappels::rappels_dus(&c, focus::maintenant(), &mut deja).unwrap_or_default(),
+                    Err(_) => Vec::new(),
+                }
+            };
+            for r in dus {
+                let _ = app.notification().builder().title(r.titre).body(r.corps).show();
+            }
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
+        .plugin(bureau::extension_raccourci())
         .setup(|app| {
             let dossier = app.path().app_data_dir()?;
+            // Version de développement seulement : ANYMUS_DOSSIER_DONNEES pointe vers une base d'essai
+            // (premier lancement sur une base neuve) sans toucher à la vraie.
+            #[cfg(debug_assertions)]
+            let dossier = std::env::var_os("ANYMUS_DOSSIER_DONNEES").map(PathBuf::from).unwrap_or(dossier);
             let chemins = Chemins::depuis_dossier(&dossier);
             let (conn, _) = db::ouvrir_au_demarrage(&chemins)?;
+            let raccourci = modele::reglage(&conn, "raccourci_capture");
             app.manage(Etat {
                 conn: Mutex::new(conn),
                 chemins,
             });
-            #[cfg(windows)]
+            let mut mica = false;
             if let Some(fenetre) = app.get_webview_window("main") {
+                mica = bureau::poser_mica(&fenetre);
+                #[cfg(windows)]
                 if let Ok(hwnd) = fenetre.hwnd() {
                     icone_windows::poser_grande_icone(hwnd.0 as isize);
                 }
             }
+            app.manage(bureau::Bureau { mica, raccourci: Mutex::new(None) });
+            bureau::installer_zone(app.handle())?;
+            // Raccourci déjà pris par une autre application : l'app démarre quand même, les Réglages
+            // le signalent.
+            let _ = bureau::enregistrer_raccourci(app.handle(), &raccourci);
+            lancer_veilleur(app.handle().clone());
             Ok(())
+        })
+        .on_window_event(|fenetre, evt| {
+            // Fermer la fenêtre la range dans la zone de notification si le réglage est activé.
+            if let WindowEvent::CloseRequested { api, .. } = evt {
+                let etat = fenetre.state::<Etat>();
+                let dans_zone = etat
+                    .conn
+                    .lock()
+                    .map(|c| modele::reglage(&c, "fermer_dans_zone") == "1")
+                    .unwrap_or(false);
+                if dans_zone {
+                    api.prevent_close();
+                    let _ = fenetre.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             infos_app,
@@ -399,6 +521,14 @@ pub fn run() {
             export_ecrire,
             import_apercu,
             import_appliquer,
+            fenetre_infos,
+            raccourci_definir,
+            demarrage_lire,
+            demarrage_definir,
+            notification_essai,
+            accueil_etat,
+            accueil_terminer,
+            accueil_exemples,
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement d'Anymus");

@@ -21,6 +21,8 @@
 :root {
   /* Fond et surfaces (jamais de gris opaque : du blanc très transparent sur le noir) */
   --fond: #0a0a0c;
+  --fond-mica: rgba(10, 10, 12, 0.62); /* fond sur le Mica de Windows 11 (étape 11) */
+  --fermer-survol: #c42b1c; /* survol du bouton Fermer, comme dans Windows */
   --surface: rgba(255, 255, 255, 0.035);
   --surface-2: rgba(255, 255, 255, 0.06);
   --surface-3: rgba(255, 255, 255, 0.09);
